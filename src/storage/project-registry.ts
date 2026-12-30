@@ -14,18 +14,18 @@ const registry = z.strictObject({
 
 /** 调用方先校验根目录的真实路径。新克隆的源码仓库可能还没有 tasks 目录。 */
 export async function isProject(root: string): Promise<boolean> {
-  const workspace = join(root, '.devrelay')
+  const workspace = join(root, '.torch')
   await checkDirectories(workspace, new Set(['.', 'tasks']))
   if (await inspect(join(workspace, 'tasks'))) return true
   return (await inspect(join(workspace, 'workflow.md')))?.isFile() ?? false
 }
 
-// 登记表和项目工作区分开，避免在用户主目录生成 .devrelay。
+// 登记表和项目工作区分开，避免在用户主目录生成 .torch。
 async function registryPath(create: boolean) {
   const home = homedir()
   if (!isAbsolute(home)) throw new Error('无法确定用户主目录')
-  const dir = join(home, '.config', 'devrelay')
-  await checkDirectories(home, new Set(['.', '.config', '.config/devrelay']))
+  const dir = join(home, '.config', 'torch')
+  await checkDirectories(home, new Set(['.', '.config', '.config/torch']))
   if (create) await mkdir(dir, { recursive: true, mode: 0o700 })
   return join(dir, 'projects.json')
 }
@@ -82,7 +82,7 @@ async function changeProject(target: string, add: boolean) {
   let project = resolve(target)
   if (add) {
     project = await realpath(project)
-    if (!await isProject(project)) throw new Error(`未检测到 DevRelay 项目：${project}`)
+    if (!await isProject(project)) throw new Error(`未检测到 torch 项目：${project}`)
   }
   const file = await registryPath(add)
   if (!add && !await inspect(file)) return { project, changed: false }

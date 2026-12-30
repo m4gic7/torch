@@ -2,10 +2,10 @@ node_modules/
 dist/
 coverage/
 .DS_Store
-.devrelay/.current-task
+.torch/.current-task
 *.log
 .idea/
-.devrelay/tasks/
+.torch/tasks/
 .env
 .env.*
 !.env.example

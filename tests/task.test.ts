@@ -11,7 +11,7 @@ import { fileTaskStore } from '../src/storage/task-store.js'
 const projects: string[] = []
 
 async function createProject() {
-  const project = await mkdtemp(join(tmpdir(), 'devrelay-task-test-'))
+  const project = await mkdtemp(join(tmpdir(), 'torch-task-test-'))
   projects.push(project)
   return project
 }
@@ -23,7 +23,7 @@ afterEach(async () => {
 // 在临时项目中准备真实材料，避免测试只验证状态而跳过文件校验。
 async function preparePlan(project: string, service: TaskService) {
   const { id } = await service.create('完善登录')
-  const dir = join(project, '.devrelay', 'tasks', id)
+  const dir = join(project, '.torch', 'tasks', id)
   await writeFile(join(dir, 'prd.md'), '- AC-01：合法用户登录成功')
   await writeFile(join(dir, 'implement.md'), '## T01：完善登录\n- 对应验收：AC-01\n- 修改范围：src\n- 验证方式：npm test')
   return dir
@@ -60,14 +60,14 @@ describe('TaskService', () => {
     const project = await createProject()
     const service = new TaskService(fileTaskStore(project))
     const dir = await preparePlan(project, service)
-    const rule = { file: ".devrelay/spec/common.md", reason: "编码约定" }
-    await mkdir(join(project, ".devrelay/spec"))
+    const rule = { file: ".torch/spec/common.md", reason: "编码约定" }
+    await mkdir(join(project, ".torch/spec"))
     await writeFile(join(project, rule.file), "原规则")
     await writeFile(join(dir, "context.json"), JSON.stringify({ common: [rule], implement: [rule] }))
     expect(await service.context("implement")).toEqual([rule])
     await service.transition(TaskStatus.PENDING_APPROVAL)
     await service.transition(TaskStatus.APPROVED)
-    await writeFile(join(project, ".devrelay/spec/other.md"), "无关规则")
+    await writeFile(join(project, ".torch/spec/other.md"), "无关规则")
     const started = await service.transition(TaskStatus.IMPLEMENTING)
     await recordExecution(dir)
     await writeFile(join(project, rule.file), "新规则")
@@ -89,23 +89,23 @@ describe('TaskService', () => {
     await expect(service.context("unknown")).rejects.toThrow()
     await writeFile(context, "{")
     await expect(service.context("implement")).rejects.toThrow("context.json")
-    for (const file of [".devrelay/spec/missing.md", "../outside.md", "/tmp/test.md"]) {
+    for (const file of [".torch/spec/missing.md", "../outside.md", "/tmp/test.md"]) {
       await writeFile(context, JSON.stringify({ common: [{ file, reason: "测试" }] }))
       await expect(service.transition(TaskStatus.PENDING_APPROVAL)).rejects.toThrow()
     }
-    await writeFile(context, JSON.stringify({ common: [{ file: ".devrelay/Spec/common.md", reason: "大小写测试" }] }))
+    await writeFile(context, JSON.stringify({ common: [{ file: ".torch/Spec/common.md", reason: "大小写测试" }] }))
     await expect(service.transition(TaskStatus.PENDING_APPROVAL)).rejects.toThrow("精确的小写")
   })
 
   it("优先用自定义模板，缺失项回退默认模板，不覆盖已填写内容", async () => {
     const project = await createProject()
-    const templates = join(project, ".devrelay", "templates")
+    const templates = join(project, ".torch", "templates")
     await mkdir(templates, { recursive: true })
     await writeFile(join(templates, "prd.md"), "自定义需求")
     const store = fileTaskStore(project)
     const { id } = await new TaskService(store).create("模板")
     expect(await store.readDocument(id, "prd.md")).toBe("自定义需求")
-    expect(await store.readDocument(id, "implement.md")).toBe(await readFile(".devrelay/templates/implement.md", "utf8"))
+    expect(await store.readDocument(id, "implement.md")).toBe(await readFile(".torch/templates/implement.md", "utf8"))
     await writeFile(join(templates, "prd.md"), "模板已更新")
     await store.createDocuments(id)
     expect(await store.readDocument(id, "prd.md")).toBe("自定义需求")
@@ -132,7 +132,7 @@ describe('TaskService', () => {
     const service = new TaskService(fileTaskStore(project))
     await expect(service.create('   ')).rejects.toThrow('任务标题不能为空')
     expect(await service.list()).toEqual([])
-    expect(existsSync(join(project, '.devrelay'))).toBe(false)
+    expect(existsSync(join(project, '.torch'))).toBe(false)
   })
 
   it('同名任务互不覆盖，切换后重新打开仍能读取选中的任务', async () => {
@@ -169,11 +169,11 @@ describe('TaskService', () => {
     expect(task.status).toBe(TaskStatus.PLANNING)
     expect(task.planRevision).toBe(1)
     expect(await service.current()).toEqual(task)
-    expect(await readFile(join(project, '.devrelay', '.current-task'), 'utf8')).toContain(task.id)
-    expect(existsSync(join(project, '.devrelay', 'tasks', task.id, 'task.json'))).toBe(true)
-    expect(existsSync(join(project, '.devrelay', 'tasks', task.id, 'prd.md'))).toBe(true)
-    expect(existsSync(join(project, '.devrelay', 'tasks', task.id, 'implement.md'))).toBe(true)
-    expect(existsSync(join(project, '.devrelay', 'tasks', task.id, 'context.json'))).toBe(true)
+    expect(await readFile(join(project, '.torch', '.current-task'), 'utf8')).toContain(task.id)
+    expect(existsSync(join(project, '.torch', 'tasks', task.id, 'task.json'))).toBe(true)
+    expect(existsSync(join(project, '.torch', 'tasks', task.id, 'prd.md'))).toBe(true)
+    expect(existsSync(join(project, '.torch', 'tasks', task.id, 'implement.md'))).toBe(true)
+    expect(existsSync(join(project, '.torch', 'tasks', task.id, 'context.json'))).toBe(true)
   })
 
   it('模板未填写时不能提交，原任务保持不变', async () => {

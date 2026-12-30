@@ -6,7 +6,7 @@ import { taskId } from '../core/task/schema.js'
 import { documents } from './files.js'
 import { snapshotReader } from './snapshot.js'
 
-declare const __DEVRELAY_WEB__: Record<string, string>
+declare const __TORCH_WEB__: Record<string, string>
 
 const host = '127.0.0.1'
 
@@ -15,9 +15,9 @@ async function assets() {
   for (const [name, type] of Object.entries({
     'index.html': 'text/html', 'app.js': 'text/javascript', 'style.css': 'text/css',
   })) {
-    const body = typeof __DEVRELAY_WEB__ === 'undefined'
+    const body = typeof __TORCH_WEB__ === 'undefined'
       ? await readFile(new URL(`./web/${name}`, import.meta.url), 'utf8')
-      : __DEVRELAY_WEB__[name]!
+      : __TORCH_WEB__[name]!
     files.set(name === 'index.html' ? '/' : '/' + name, { type, body })
   }
   return files

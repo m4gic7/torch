@@ -120,8 +120,8 @@ function overview(projects, recent, unavailable) {
     root.append(el('div', 'empty',
       icon('folder'), el('h2', '', '还没有登记项目'),
       el('p', 'muted', '在已有项目的目录中运行以下命令'),
-      el('code', '', 'devrelay project add'),
-      el('p', 'muted', '新项目运行 ', el('code', '', 'devrelay init'), ' 后会自动登记。')))
+      el('code', '', 'torch project add'),
+      el('p', 'muted', '新项目运行 ', el('code', '', 'torch init'), ' 后会自动登记。')))
     return root
   }
 

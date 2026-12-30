@@ -9,7 +9,7 @@ export type ProjectReader = Pick<TaskStore, "hasWorkspace" | "readCurrentId" | "
 
 // 计算项目当前状态：未初始化、已初始化但空闲，或存在活动任务。
 export async function getStatus(reader: ProjectReader): Promise<ProjectStatus> {
-  // 没有 .devrelay 目录，说明目标业务项目尚未安装 DevRelay。
+  // 没有 .torch 目录，说明目标业务项目尚未安装 torch。
   if (!(await reader.hasWorkspace())) return { state: 'not_initialized', current: null }
 
   // 没有 .current-task 指针时，工作区存在但没有活动任务。

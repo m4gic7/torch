@@ -4,10 +4,10 @@ import { join, resolve } from 'node:path'
 import { z } from 'zod'
 import pkg from '../package.json' with { type: 'json' }
 
-export const manifestName = '.devrelay/install.json'
-export const runtime = '.devrelay/scripts/devrelay.mjs'
-export const begin = '<!-- devrelay:start -->'
-export const end = '<!-- devrelay:end -->'
+export const manifestName = '.torch/install.json'
+export const runtime = '.torch/scripts/torch.mjs'
+export const begin = '<!-- torch:start -->'
+export const end = '<!-- torch:end -->'
 
 const schema = z.strictObject({
   format: z.literal(1),
@@ -52,7 +52,7 @@ export async function readManifest(root: string) {
 export async function projectVersion(target: string) {
   if (!target.trim()) throw new Error('目标目录不能为空')
   const root = resolve(target)
-  await checkDirectories(root, new Set(['.', '.devrelay']))
+  await checkDirectories(root, new Set(['.', '.torch']))
   const manifest = await readManifest(root)
   return { project: root, cliVersion: pkg.version, installedVersion: manifest?.version ?? null }
 }

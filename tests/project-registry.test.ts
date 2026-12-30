@@ -5,7 +5,7 @@ import { join, resolve } from 'node:path'
 import { promisify } from 'node:util'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
-const cli = resolve('dist/devrelay.mjs')
+const cli = resolve('dist/torch.mjs')
 let sandbox: string
 let home: string
 let project: string
@@ -13,14 +13,14 @@ let dir: string
 let file: string
 
 beforeEach(() => {
-  sandbox = mkdtempSync(join(realpathSync(tmpdir()), 'devrelay-registry-'))
+  sandbox = mkdtempSync(join(realpathSync(tmpdir()), 'torch-registry-'))
   home = join(sandbox, 'home')
   mkdirSync(home)
   vi.stubEnv('HOME', home).stubEnv('USERPROFILE', home)
-  dir = join(home, '.config/devrelay')
+  dir = join(home, '.config/torch')
   file = join(dir, 'projects.json')
   project = join(sandbox, '业务 项目')
-  mkdirSync(join(project, '.devrelay/tasks'), { recursive: true })
+  mkdirSync(join(project, '.torch/tasks'), { recursive: true })
 })
 
 afterEach(() => {
@@ -57,16 +57,16 @@ it('空登记表只读，兼容无安装清单的空闲项目，真实路径去�
 })
 
 it('拒绝空工作区和符号链接目录，源码仓库没有 tasks 时可按工作流文件识别', () => {
-  const workspace = join(sandbox, '.devrelay')
+  const workspace = join(sandbox, '.torch')
   mkdirSync(workspace)
   expect(run('project', 'add', sandbox).status).toBeGreaterThan(0)
   expect(run('project', 'add', '').status).toBeGreaterThan(0)
   const tasks = join(workspace, 'tasks')
-  symlinkSync(join(project, '.devrelay/tasks'), tasks, 'dir')
+  symlinkSync(join(project, '.torch/tasks'), tasks, 'dir')
   expect(run('project', 'add', sandbox).status).toBeGreaterThan(0)
   expect(readdirSync(home)).toEqual([])
   unlinkSync(tasks)
-  writeFileSync(join(workspace, 'workflow.md'), '# DevRelay')
+  writeFileSync(join(workspace, 'workflow.md'), '# torch')
   ok('project', 'add', sandbox)
   expect(ok('project', 'list')).toEqual([sandbox])
 })
@@ -95,7 +95,7 @@ it('可移除在线和失联项目，登记与移除不改动任何任务或当�
 it('多进程并发登记保留所有项目，移除时优先匹配已被链接替代的原路径', async () => {
   const paths = Array.from({ length: 8 }, (_, i) => join(sandbox, 'project-' + i))
   await Promise.all(paths.map(path => {
-    mkdirSync(join(path, '.devrelay/tasks'), { recursive: true })
+    mkdirSync(join(path, '.torch/tasks'), { recursive: true })
     return promisify(execFile)(process.execPath, [cli, 'project', 'add', path], { cwd: sandbox })
   }))
   expect(ok('project', 'list').sort()).toEqual(paths)
@@ -125,7 +125,7 @@ it('拒绝经符号链接读写配置目录和登记表', () => {
   const config = join(home, '.config')
   symlinkSync(project, config, 'dir')
   expect(run('project', 'add').status).toBeGreaterThan(0)
-  expect(readdirSync(project)).toEqual(['.devrelay'])
+  expect(readdirSync(project)).toEqual(['.torch'])
   unlinkSync(config)
   mkdirSync(dir, { recursive: true })
   const target = join(sandbox, 'registry')

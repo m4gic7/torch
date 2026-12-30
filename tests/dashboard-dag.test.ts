@@ -25,7 +25,7 @@ function graphTask(id: string) {
 }
 
 beforeEach(async () => {
-  home = mkdtempSync(join(realpathSync(tmpdir()), 'devrelay-dashboard-dag-'))
+  home = mkdtempSync(join(realpathSync(tmpdir()), 'torch-dashboard-dag-'))
   vi.stubEnv('HOME', home).stubEnv('USERPROFILE', home)
   root = join(home, 'project')
   const store = fileTaskStore(root)
@@ -53,7 +53,7 @@ it('只展开所选的冻结图，不把历史、项目或旧计划中的同编�
   const { dag, ...old } = graphTask('legacy')
   await store.write({ ...old, version: 1 })
   for (const id of ['current', 'legacy']) {
-    writeFileSync(join(root, '.devrelay/tasks', id, 'implement.md'), '## T01：文档中的步骤')
+    writeFileSync(join(root, '.torch/tasks', id, 'implement.md'), '## T01：文档中的步骤')
   }
   const overview = (await reader(new URLSearchParams())).data
   expect(overview.recent).toHaveLength(2)
@@ -127,7 +127,7 @@ it('坏图和超限记录不会残留上次的图或阻止查看其他任务', a
   bad.dag.nodes[0]!.dependsOn.push('T04')
   await fileTaskStore(root).write(graphTask('history'))
   expect((await snapshot()).detail!.dag).toBeDefined()
-  const file = join(root, '.devrelay/tasks/current/task.json')
+  const file = join(root, '.torch/tasks/current/task.json')
   for (const text of [JSON.stringify(bad), ' '.repeat(65537)]) {
     writeFileSync(file, text)
     const data = await snapshot()

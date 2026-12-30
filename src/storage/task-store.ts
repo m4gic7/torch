@@ -7,7 +7,7 @@ import { assertDagCapacity, DAG_MAX_BYTES } from '../core/task/dag.js'
 import { taskId, taskSchema, type Task } from '../core/task/schema.js'
 
 // 构建时由 esbuild 注入；源码运行和测试直接读取仓库中的默认模板。
-declare const __DEVRELAY_ASSETS__: Record<string, string>
+declare const __TORCH_ASSETS__: Record<string, string>
 
 function missing(error: unknown) {
   return error instanceof Error && 'code' in error && error.code === 'ENOENT'
@@ -64,7 +64,7 @@ export type TaskStore = ReturnType<typeof fileTaskStore>
 
 /** 为给定业务项目创建存储，查询时不主动创建目录。 */
 export function fileTaskStore(root: string) {
-  const base = resolve(root, '.devrelay')
+  const base = resolve(root, '.torch')
   const tasksDir = join(base, 'tasks')
   const pointer = join(base, '.current-task')
   const taskDir = (id: string) => join(tasksDir, taskId.parse(id))
@@ -91,10 +91,10 @@ export function fileTaskStore(root: string) {
   async function readTemplate(name: string): Promise<string> {
     const local = await optionalText(join(base, 'templates', documentName(name)))
     if (local !== null) return local
-    if (typeof __DEVRELAY_ASSETS__ === 'undefined') {
-      return readFile(new URL(`../../.devrelay/templates/${name}`, import.meta.url), 'utf8')
+    if (typeof __TORCH_ASSETS__ === 'undefined') {
+      return readFile(new URL(`../../.torch/templates/${name}`, import.meta.url), 'utf8')
     }
-    const content = __DEVRELAY_ASSETS__[`.devrelay/templates/${name}`]
+    const content = __TORCH_ASSETS__[`.torch/templates/${name}`]
     if (content === undefined) throw new Error(`找不到模板：${name}`)
     return content
   }
@@ -125,8 +125,8 @@ export function fileTaskStore(root: string) {
     },
     /** 上下文只允许项目内的普通文件，不跟随目录或文件符号链接。 */
     async contextFile(file: string, readSpec = false) {
-      if (file.toLowerCase().startsWith(".devrelay/spec/") && !file.startsWith(".devrelay/spec/")) {
-        throw new Error("规范路径必须使用精确的小写 .devrelay/spec/：" + file)
+      if (file.toLowerCase().startsWith(".torch/spec/") && !file.startsWith(".torch/spec/")) {
+        throw new Error("规范路径必须使用精确的小写 .torch/spec/：" + file)
       }
       let path = resolve(root)
       for (const part of file.split('/')) {
@@ -138,7 +138,7 @@ export function fileTaskStore(root: string) {
         if (info.isSymbolicLink()) throw new Error('上下文不能通过符号链接读取：' + file)
       }
       if (!(await stat(path)).isFile()) throw new Error('上下文必须是文件：' + file)
-      if (readSpec && file.startsWith('.devrelay/spec/')) return readFile(path, 'utf8')
+      if (readSpec && file.startsWith('.torch/spec/')) return readFile(path, 'utf8')
     },
     async hasWorkspace() {
       try {

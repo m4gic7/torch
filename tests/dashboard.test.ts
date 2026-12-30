@@ -17,11 +17,11 @@ let a: string, b: string
 const servers: Server[] = []
 
 beforeEach(() => {
-  base = mkdtempSync(join(realpathSync(tmpdir()), 'devrelay-dashboard-'))
+  base = mkdtempSync(join(realpathSync(tmpdir()), 'torch-dashboard-'))
   home = join(base, 'home')
   mkdirSync(home)
   vi.stubEnv('HOME', home).stubEnv('USERPROFILE', home)
-  registry = join(home, '.config/devrelay/projects.json')
+  registry = join(home, '.config/torch/projects.json')
   a = join(base, 'a', '同名')
   b = join(base, 'b', '同名')
 })
@@ -49,7 +49,7 @@ async function snapshot(url: string, params: Record<string, string> = {}, status
   return await response.json() as Snapshot
 }
 
-const taskDir = (root: string, id = 'shared') => join(root, '.devrelay/tasks', id)
+const taskDir = (root: string, id = 'shared') => join(root, '.torch/tasks', id)
 
 async function writeTask(root: string, title: string, status: TaskStatus = TaskStatus.PLANNING, id = 'shared') {
   const store = fileTaskStore(root)
@@ -161,7 +161,7 @@ it('隔离空闲、项目失联、指针损坏和单项坏记录，保留其余�
   await writeTask(a, '归档', TaskStatus.ARCHIVED, 'old')
   await fileTaskStore(a).writeCurrentId('old')
   expect(await state()).toMatch(/归档/)
-  writeFileSync(join(a, '.devrelay/.current-task'), '../outside')
+  writeFileSync(join(a, '.torch/.current-task'), '../outside')
   expect(await state()).toMatch(/指针/)
   await writeTask(a, '损坏')
   const record = join(taskDir(a), 'task.json')
@@ -173,7 +173,7 @@ it('隔离空闲、项目失联、指针损坏和单项坏记录，保留其余�
   const { detail } = await snapshot(url, { projectId: first.id, taskId: 'old', file: 'prd.md' })
   expect(detail!.preview?.content).toBe('归档')
   expect(detail!.tasks).toHaveLength(1)
-  renameSync(join(a, '.devrelay'), join(a, 'removed'))
+  renameSync(join(a, '.torch'), join(a, 'removed'))
   expect(await state()).toMatch(/未初始化/)
   renameSync(a, join(base, 'missing'))
   expect(await state()).toMatch(/失联/)
@@ -215,8 +215,8 @@ it('拒绝从项目根、工作区、任务目录、当前指针和文件的符�
   const url = await serve()
   const projectId = (await snapshot(url)).projects[0]!.id
   for (const name of [
-    '.devrelay/tasks/shared/prd.md', '.devrelay/tasks/shared/task.json', '.devrelay/.current-task',
-    '.devrelay/tasks/shared', '.devrelay/tasks', '.devrelay', '.',
+    '.torch/tasks/shared/prd.md', '.torch/tasks/shared/task.json', '.torch/.current-task',
+    '.torch/tasks/shared', '.torch/tasks', '.torch', '.',
   ]) {
     const target = join(a, name)
     const outside = join(b, name)
@@ -249,7 +249,7 @@ it('校验 Host 和来源，拒绝写方法、重复参数及越界地址', asyn
   expect(await send('GET', { 'Sec-Fetch-Site': 'cross-site' })).toBe(403)
   expect(await send('GET', { 'Sec-Fetch-Site': 'same-site' })).toBe(403)
   expect(await send('GET', {}, '/../api/snapshot')).toBe(404)
-  expect(await send('GET', {}, '/.devrelay/tasks/shared/task.json')).toBe(404)
+  expect(await send('GET', {}, '/.torch/tasks/shared/task.json')).toBe(404)
   const id = '0'.repeat(64)
   expect(await send('GET', {}, '/api/snapshot?projectId=' + id + '&projectId=' + id)).toBe(400)
   const response = await fetch(url)
@@ -277,7 +277,7 @@ it('拒绝非法或占用的端口，-C 聚焦失联项目时保留原登记路�
   expect(linked.focusId).toBe(data.focusId)
   expect(linked.projects[0]!.error).toMatch(/符号链接/)
   const port = new URL(url).port
-  const cli = resolve('dist/devrelay.mjs')
+  const cli = resolve('dist/torch.mjs')
   for (const [value, error] of [['65536', /端口/], [port, /占用/]] as const) {
     expect(() => execFileSync(process.execPath, [cli, 'dashboard', '--port', value], {
       cwd: base, stdio: 'pipe', timeout: 3000,
@@ -303,7 +303,7 @@ async function withDashboard(args: string[], check: (url: string) => Promise<voi
 }
 
 it('源码、构建产物与安装脚本同样可启动，移除旧项目不改动任务或指针', async () => {
-  const cli = resolve('dist/devrelay.mjs')
+  const cli = resolve('dist/torch.mjs')
   const run = (...args: string[]) => execFileSync(process.execPath, [cli, ...args], { cwd: base, encoding: 'utf8' })
   const installed = JSON.parse(run('init', a))
   expect(installed.created.join('\n')).not.toMatch(/index\.html|app\.js|style\.css/)
@@ -319,7 +319,7 @@ it('源码、构建产物与安装脚本同样可启动，移除旧项目不改�
   const before = tree(b)
   run('project', 'add', b)
 
-  const script = join(a, '.devrelay/scripts/devrelay.mjs')
+  const script = join(a, '.torch/scripts/torch.mjs')
   for (const args of [['--import', import.meta.resolve('tsx'), resolve('src/cli.ts')], [cli], [script]]) {
     await withDashboard(args, async url => {
       const data = await snapshot(url)
@@ -334,7 +334,9 @@ it('源码、构建产物与安装脚本同样可启动，移除旧项目不改�
       for (const [file, path] of [['index.html', '/'], ['app.js', '/app.js'], ['style.css', '/style.css']] as const) {
         const response = await fetch(url + path)
         expect(response.status).toBe(200)
-        expect(await response.text()).toBe(readFileSync('src/dashboard/web/' + file, 'utf8'))
+        const body = await response.text()
+        expect(body).toBe(readFileSync('src/dashboard/web/' + file, 'utf8'))
+        if (file === 'index.html') expect(body).toContain('<title>全局工作台 · torch</title>')
       }
       if (args[0] !== script) return
       const projectId = data.projects[1]!.id

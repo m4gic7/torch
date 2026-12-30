@@ -6,14 +6,14 @@ import { join, resolve } from 'node:path'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { DagStatus } from '../src/core/task/enums.js'
 
-const cli = resolve('dist/devrelay.mjs')
-const manifest = '.devrelay/install.json'
-const runtime = '.devrelay/scripts/devrelay.mjs'
-const workflow = '.devrelay/workflow.md'
-const skills = ['start', 'brainstorm', 'continue'].map(skill => `.agents/skills/relay-${skill}/SKILL.md`)
-const template = '.devrelay/templates/prd.md'
-const implementation = '.devrelay/templates/implement.md'
-const roles = ['plan', 'implement', 'check'].map(role => `.codex/agents/relay-${role}.toml`)
+const cli = resolve('dist/torch.mjs')
+const manifest = '.torch/install.json'
+const runtime = '.torch/scripts/torch.mjs'
+const workflow = '.torch/workflow.md'
+const skills = ['start', 'brainstorm', 'continue'].map(skill => `.agents/skills/torch-${skill}/SKILL.md`)
+const template = '.torch/templates/prd.md'
+const implementation = '.torch/templates/implement.md'
+const roles = ['plan', 'implement', 'check'].map(role => `.codex/agents/torch-${role}.toml`)
 let root: string
 let home: string
 const file = (name: string) => join(root, name)
@@ -22,9 +22,9 @@ const write = (name: string, text: string) => writeFileSync(file(name), text)
 const hash = (content: string) => createHash('sha256').update(content).digest('hex')
 
 beforeEach(() => {
-  home = mkdtempSync(join(tmpdir(), 'devrelay-update-home-'))
+  home = mkdtempSync(join(tmpdir(), 'torch-update-home-'))
   vi.stubEnv('HOME', home).stubEnv('USERPROFILE', home)
-  root = mkdtempSync(join(tmpdir(), 'devrelay-update-'))
+  root = mkdtempSync(join(tmpdir(), 'torch-update-'))
 })
 afterEach(() => {
   vi.unstubAllEnvs()
@@ -77,7 +77,7 @@ it('查询清单版本和调用方版本，不写入目标，旧安装只接纳�
   const data = JSON.parse(read(manifest))
   expect(data.version).toBe(version)
   expect(data.files[runtime]).toBe(hash(read(runtime)))
-  expect(data.files['.devrelay/spec/common.md']).toBeUndefined()
+  expect(data.files['.torch/spec/common.md']).toBeUndefined()
   write(manifest, JSON.stringify({ ...data, version: '0.0.1' }))
   const before = snapshot()
   expect(ok('version', '-C', root)).toMatchObject({ cliVersion: version, installedVersion: '0.0.1' })
@@ -95,12 +95,12 @@ it('查询清单版本和调用方版本，不写入目标，旧安装只接纳�
 it('同版本按摘要升级，保留入口前后内容和项目数据，预览和执行一致，重复运行不写入', () => {
   ok('init')
   const task = ok('task', 'create', '保留任务')
-  const dir = `.devrelay/tasks/${task.id}`
-  const spec = '.devrelay/spec/common.md'
+  const dir = `.torch/tasks/${task.id}`
+  const spec = '.torch/spec/common.md'
   write(spec, '定制规范')
   write(`${dir}/prd.md`, '已有需求与讨论结论')
   const preserved = [
-    spec, '.devrelay/spec/index.md', '.devrelay/.current-task',
+    spec, '.torch/spec/index.md', '.torch/.current-task',
     `${dir}/task.json`, `${dir}/prd.md`, `${dir}/implement.md`, `${dir}/context.json`,
   ]
   const values = preserved.map(read)
@@ -112,7 +112,7 @@ it('同版本按摘要升级，保留入口前后内容和项目数据，预览�
     write(name, read(name) + '\n// old')
     data.files[name] = hash(read(name))
   }
-  const old = entry.trimEnd().replace('# DevRelay', '# OLD')
+  const old = entry.trimEnd().replace('# torch', '# OLD')
   data.files['AGENTS.md'] = hash(old)
   write('AGENTS.md', '前言\n' + old + '\n后记')
   write(manifest, JSON.stringify(data))
@@ -139,7 +139,7 @@ it('同版本按摘要升级，保留入口前后内容和项目数据，预览�
 it('独立脚本升级后可继续同一个在途尝试', () => {
   ok('init')
   const { id } = ok('task', 'create', '升级期间保留进度')
-  const dir = `.devrelay/tasks/${id}`
+  const dir = `.torch/tasks/${id}`
   write(`${dir}/prd.md`, '- AC-01：可继续执行')
   write(`${dir}/implement.md`, [
     '- DAG 并发上限：1', '## T01：实现', '- 对应验收：AC-01', '- 修改范围：src', '- 前置依赖：无', '- 验证方式：单测',
@@ -179,10 +179,10 @@ it('未安装、清单损坏、定制冲突、入口标记异常和符号链接�
   const entry = read('AGENTS.md')
   write('AGENTS.md', entry + entry)
   rejected('AGENTS.md')
-  write('AGENTS.md', entry.replace('# DevRelay', '# 定制'))
+  write('AGENTS.md', entry.replace('# torch', '# 定制'))
   rejected('AGENTS.md')
   write('AGENTS.md', entry)
-  const skill = '.agents/skills/relay-brainstorm/SKILL.md'
+  const skill = '.agents/skills/torch-brainstorm/SKILL.md'
   const original = read(skill)
   write(skill, original + '\n项目定制规则\n')
   rejected(skill)
@@ -198,6 +198,6 @@ it('未安装、清单损坏、定制冲突、入口标记异常和符号链接�
   rejected(workflow)
   rmSync(file(workflow))
   rmSync(file('.codex/agents'), { recursive: true })
-  symlinkSync(file('.devrelay/templates'), file('.codex/agents'), 'dir')
+  symlinkSync(file('.torch/templates'), file('.codex/agents'), 'dir')
   rejected('.codex/agents')
 })

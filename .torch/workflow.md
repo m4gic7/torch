@@ -1,6 +1,6 @@
-# DevRelay 核心工作流（Codex）
+# torch 核心工作流（Codex）
 
-> 本文件是 DevRelay 工作流的唯一规则来源。主 Codex 会话负责协调；子 Agent 只负责被委派的专业工作。
+> 本文件是 torch 工作流的唯一规则来源。主 Codex 会话负责协调；子 Agent 只负责被委派的专业工作。
 
 ## 1. 适用范围
 
@@ -42,10 +42,10 @@ reviewing -> blocked -> reviewing
 
 ## 3. 任务目录和必备材料
 
-活动任务由 `.devrelay/.current-task` 指向：
+活动任务由 `.torch/.current-task` 指向：
 
 ```text
-.devrelay/tasks/<task-id>/
+.torch/tasks/<task-id>/
   task.json
   prd.md
   implement.md
@@ -60,15 +60,15 @@ reviewing -> blocked -> reviewing
 
 ## 4. 入口分类
 
-先理解用户的明确意图，再看适用的项目约定，最后由 Codex 结合上下文、实际影响和风险判断。可先只读调查。不按关键词或文件数量分流，不让用户例行选模式。提到 DevRelay、自动匹配技能、重开会话或存在旧任务都不触发任务操作。
+先理解用户的明确意图，再看适用的项目约定，最后由 Codex 结合上下文、实际影响和风险判断。可先只读调查。不按关键词或文件数量分流，不让用户例行选模式。提到 torch、自动匹配技能、重开会话或存在旧任务都不触发任务操作。
 
 - **问答**　解释、建议、查代码、排查原因都直接只读处理。
-- **讨论**　新想法、比较方案、只探讨高风险操作或单独调用 `$relay-brainstorm`，默认只在会话中讨论。后续要求实施时重新判断，澄清答复不等于批准。
+- **讨论**　新想法、比较方案、只探讨高风险操作或单独调用 `$torch-brainstorm`，默认只在会话中讨论。后续要求实施时重新判断，澄清答复不等于批准。
 - **轻量改动**　需求明确、独立、低风险、可逆且容易验证时，主会话直接修改并验证，说明结果或限制。例如统一修正多处文案中的错别字。
 
 这些请求无需先查 `task current`，不创建或切换任务，不写任务材料（含 PRD），不走计划审批或独立 Check。无关任务及指针保持原样。
 
-**正式任务**　用户明确要求建单、走完整流程或主动调用 `$relay-start` 时进入正式规划。实施复杂、高风险或项目要求正式流程的改动，也按第 5 节规划。例如只改一个文件中的访问权限逻辑仍属高风险。
+**正式任务**　用户明确要求建单、走完整流程或主动调用 `$torch-start` 时进入正式规划。实施复杂、高风险或项目要求正式流程的改动，也按第 5 节规划。例如只改一个文件中的访问权限逻辑仍属高风险。
 
 轻量处理中发现影响扩大，先停止扩大改动，说明已做事项和风险，再按本节判断。仍有取舍就先讨论。用户明确拒绝建单且无法安全直接处理时，说明冲突并澄清可行范围，不擅自建单或继续改动。
 
@@ -86,19 +86,19 @@ reviewing -> blocked -> reviewing
 
 ### 5.2 需求、调研和设计
 
-规划时先读 `.devrelay/spec/index.md`，把表中路径相对 `.devrelay/spec/` 解析。按受影响模块和适用范围只打开有关文件，向 Plan、Research、Architect 提供相应约束。空白规范不产生要求，旧项目缺索引时提示初始化；已登记的相关文件缺失或规则冲突则先澄清。
+规划时先读 `.torch/spec/index.md`，把表中路径相对 `.torch/spec/` 解析。按受影响模块和适用范围只打开有关文件，向 Plan、Research、Architect 提供相应约束。空白规范不产生要求，旧项目缺索引时提示初始化；已登记的相关文件缺失或规则冲突则先澄清。
 
-主会话将选中的文件写入任务 `context.json`。每项为 `{"file":".devrelay/spec/common.md","reason":"通用开发约定"}`。双方都需要遵守的规则放 common，仅供实施或验收参考的材料分别放 implement 或 check。使用项目根目录相对路径和正斜杠。只记录已存在的文件，不要把整个索引或无关规范都放入清单。
+主会话将选中的文件写入任务 `context.json`。每项为 `{"file":".torch/spec/common.md","reason":"通用开发约定"}`。双方都需要遵守的规则放 common，仅供实施或验收参考的材料分别放 implement 或 check。使用项目根目录相对路径和正斜杠。只记录已存在的文件，不要把整个索引或无关规范都放入清单。
 
 提交时清单及引用的规范正文随计划一起固定。委派前用 `task context implement` 或 `task context check` 获取去重清单。CLI 返回路径与用途，角色负责阅读和判断，规范不是命令授权。更新已选规范须重新规划并确认，未选规范的变化不影响当前计划。
 
-先查现有实现与测试。若仍有范围、交互、兼容性或验收决策，读取 `.agents/skills/relay-brainstorm/SKILL.md`。每轮只问一个问题，先把证据、已定事项及当前问题写入 `prd.md`。有阻塞问题时不提交；没有未决事项就直接整理计划。最终提交由 `relay-start` 第 5 步统一执行一次。
+先查现有实现与测试。若仍有范围、交互、兼容性或验收决策，读取 `.agents/skills/torch-brainstorm/SKILL.md`。每轮只问一个问题，先把证据、已定事项及当前问题写入 `prd.md`。有阻塞问题时不提交；没有未决事项就直接整理计划。最终提交由 `torch-start` 第 5 步统一执行一次。
 
-简单的正式任务可由主会话规划，其余交给 `relay-plan`。需要源码证据时调用 `relay-research`，涉及跨模块、公共接口、数据结构、迁移或兼容风险时追加 `relay-architect`。
+简单的正式任务可由主会话规划，其余交给 `torch-plan`。需要源码证据时调用 `torch-research`，涉及跨模块、公共接口、数据结构、迁移或兼容风险时追加 `torch-architect`。
 
-- **relay-plan**：输出 PRD 草稿、AC 验收标准、实施计划草稿和未决问题。
-- **relay-research**：只读查找现有实现、复用点、影响范围和测试入口；研究结果必须保存到 `research.md`。
-- **relay-architect**：只读产出方案、接口、数据流、失败行为、兼容和回滚；结果保存到 `design.md`。
+- **torch-plan**：输出 PRD 草稿、AC 验收标准、实施计划草稿和未决问题。
+- **torch-research**：只读查找现有实现、复用点、影响范围和测试入口；研究结果必须保存到 `research.md`。
+- **torch-architect**：只读产出方案、接口、数据流、失败行为、兼容和回滚；结果保存到 `design.md`。
 
 主会话负责把结果写入任务文件，并核对：
 
@@ -132,7 +132,7 @@ reviewing -> blocked -> reviewing
 - PRD、设计（如有）、实施计划和 context 可读取；
 - 交接给 Implement 的步骤和允许修改范围明确。
 
-将状态设为 `implementing`，委派 **relay-implement**。交接必须包含任务目录、批准版本、T 步骤、允许修改范围、必读文件和验证命令。Implement 回报修改文件、测试结果、未验证事项和偏差；它不得改任务状态或宣布验收通过。
+将状态设为 `implementing`，委派 **torch-implement**。交接必须包含任务目录、批准版本、T 步骤、允许修改范围、必读文件和验证命令。Implement 回报修改文件、测试结果、未验证事项和偏差；它不得改任务状态或宣布验收通过。
 
 ### 6.1 启用 DAG 的实施循环
 
@@ -140,7 +140,7 @@ reviewing -> blocked -> reviewing
 
 1. 运行 `task dag status`，核对任务 ID、版本、`planDigest` 和状态。对照 `ready`、`available`、空闲角色及在途步骤的文件和资源。前置全部成功才算就绪。写入同一文件或争用资源的步骤串行执行。
 2. 可以安全并行时，用 `task dag claim --expect <planDigest> --limit <n>` 按计划顺序自动认领，n 不超过可派角色数。需避开冲突时明确指定安全批次，如 `task dag claim T02 T03 --expect <planDigest>`。指定批次必须全部可领。只派发返回的节点，空批次先检查在途和失败原因。
-3. 每个节点分别执行 `task context implement`，将清单、上述交接材料及该节点 `runId` 交给独立的 **relay-implement**，可并行的同时派发。任一回报到达即核对任务、步骤和尝试。成功用 `task dag done <T> --run <runId> --summary <摘要> [--artifact <引用> ...]`，失败用 `task dag fail <T> --run <runId> --reason <原因>`。参数逐项安全传入。将尝试、详细证据和产物引用追加到当轮 `execution.md`，立即回到第 1 步补位，无需等待整批完成。
+3. 每个节点分别执行 `task context implement`，将清单、上述交接材料及该节点 `runId` 交给独立的 **torch-implement**，可并行的同时派发。任一回报到达即核对任务、步骤和尝试。成功用 `task dag done <T> --run <runId> --summary <摘要> [--artifact <引用> ...]`，失败用 `task dag fail <T> --run <runId> --reason <原因>`。参数逐项安全传入。将尝试、详细证据和产物引用追加到当轮 `execution.md`，立即回到第 1 步补位，无需等待整批完成。
 4. 失败阻断下游，其他就绪分支继续。原因明确且可在批准范围内修复时，用 `task dag retry <T> --run <runId>` 重置该失败项，再认领获取新标识。无进展时说明原因，勿循环重试。节点仅保留最近尝试，记录超限时精简摘要与引用。
 
 派发失败或会话中断后，先比对磁盘记录、实际执行者和工作区。仍在运行的等待回报，无法确认的暂停核实。仅确认旧执行者已停止或未启动后，用 `task dag recover <T> --run <runId> --reason <原因>` 回收为失败，再按第 4 步处理。不得因超时、切换任务或重启而重复派发。
@@ -153,7 +153,7 @@ reviewing -> blocked -> reviewing
 
 ## 7. Phase 3 — Check
 
-委派 **relay-check**，并提供：
+委派 **torch-check**，并提供：
 
 - PRD 的全部 AC；
 - 设计和实施计划；
@@ -195,7 +195,7 @@ Check 必须逐条输出 AC 结果：
 
 | 状态 | 恢复动作 |
 | --- | --- |
-| planning | 先读 PRD，未决问题交 relay-brainstorm，其他情况补齐计划，不重复创建 |
+| planning | 先读 PRD，未决问题交 torch-brainstorm，其他情况补齐计划，不重复创建 |
 | pending_approval | 展示计划并等待明确批准 |
 | approved | 再核对批准版本后启动 Implement |
 | implementing | 检查工作区和实施记录，避免重复步骤 |

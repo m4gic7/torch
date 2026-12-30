@@ -11,7 +11,7 @@ import { fileTaskStore } from './storage/task-store.js'
 import { projectVersion } from './update.js'
 import { initProject } from './init.js'
 
-const cli = new Command().name('devrelay').description('DevRelay · Codex 项目工作流').version(pkg.version)
+const cli = new Command().name('torch').description('torch · Codex 项目工作流').version(pkg.version)
 
 // 默认安装到当前工作目录，显式指定目录时避免两个路径来源互相覆盖。
 cli.command('init [path]')
@@ -34,7 +34,7 @@ cli.command('dashboard')
 
 const project = cli.command('project').description('管理本机工作台的项目登记')
 project.command('add [path]')
-  .description('登记已有 DevRelay 项目，默认使用当前目录')
+  .description('登记已有 torch 项目，默认使用当前目录')
   .action(async (path = '.') => {
     console.log(JSON.stringify(await addProject(path), null, 2))
   })
@@ -75,7 +75,7 @@ cli.command('status')
   })
 
 // 任务管理命令组：所有写入操作都经过 TaskService 的状态机。
-const task = cli.command('task').description('创建、查询和流转 DevRelay 任务')
+const task = cli.command('task').description('创建、查询和流转 torch 任务')
 task.command('create <title>')
   .description('创建任务并设为当前任务')
   .option('-C, --project <path>', '业务项目根目录', '.')
@@ -192,6 +192,6 @@ for (const [name, status, description] of transitionCommands) {
 try {
   await cli.parseAsync()
 } catch (error) {
-  console.error('devrelay:', error instanceof Error ? error.message : String(error))
+  console.error('torch:', error instanceof Error ? error.message : String(error))
   process.exitCode = 1
 }

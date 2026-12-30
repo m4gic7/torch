@@ -117,7 +117,7 @@ async function loadCurrent(project: ProjectView, base: string, dir: string, targ
 async function loadProject(project: ProjectView, data: Snapshot, cache: History, query: URLSearchParams) {
   const selected = query.get('projectId')
   const root = project.path
-  const base = join(root, '.devrelay')
+  const base = join(root, '.torch')
   const dir = join(base, 'tasks')
   const detail: Detail = { projectId: project.id, tasks: [], task: null, steps: [], files: [] }
   if (selected === project.id) data.detail = detail
@@ -127,7 +127,7 @@ async function loadProject(project: ProjectView, data: Snapshot, cache: History,
       return
     }
     if (!await isProject(root)) {
-      project.error = '项目未初始化或缺少 DevRelay 工作区'
+      project.error = '项目未初始化或缺少 torch 工作区'
       return
     }
   } catch (error) {
@@ -169,7 +169,7 @@ export function snapshotReader(focus?: { path: string; canonical: string | null 
       paths = await listProjects()
     } catch {
       histories.clear()
-      data.warning = '项目登记表无法读取或格式无效，已停止展示项目。请检查 ~/.config/devrelay/projects.json'
+      data.warning = '项目登记表无法读取或格式无效，已停止展示项目。请检查 ~/.config/torch/projects.json'
       return { status: 503, data }
     }
 
@@ -187,14 +187,14 @@ export function snapshotReader(focus?: { path: string; canonical: string | null 
     data.recent = data.recent.sort((a, b) => newest(a.task, b.task) || a.projectId.localeCompare(b.projectId))
       .slice(0, recentLimit)
     if (denied) {
-      data.warning = '项目未登记或已移除。请用 devrelay project add <path> 登记项目'
+      data.warning = '项目未登记或已移除。请用 torch project add <path> 登记项目'
       return { status: 403, data }
     }
     if (focus && !selected) {
       // 失联项目仍可查看错误，原路径被换成链接时不跳转到链接指向的另一个项目。
       const path = paths.includes(focus.path) ? focus.path : focus.canonical
       if (path && paths.includes(path)) data.focusId = digest(path)
-      else data.warning = '指定项目未登记。请用 devrelay project add <path> 登记项目'
+      else data.warning = '指定项目未登记。请用 torch project add <path> 登记项目'
     }
     return { status: 200, data }
   }

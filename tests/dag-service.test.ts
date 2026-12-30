@@ -9,7 +9,7 @@ import { DagStatus, ReviewResult, TaskStatus } from '../src/core/task/enums.js'
 import { TaskService } from '../src/core/task/service.js'
 import { fileTaskStore } from '../src/storage/task-store.js'
 
-const cli = resolve('dist/devrelay.mjs')
+const cli = resolve('dist/torch.mjs')
 const prd = ['01', '02', '03', '04'].map(id => `- AC-${id}：目标${id}`).join('\n')
 const plan = '- DAG 并发上限：2\n' + ['无', 'T01', 'T01', 'T02、T03'].map((deps, i) => `
 ## T0${i + 1}：步骤${i + 1}
@@ -24,7 +24,7 @@ let project: string
 let service: TaskService
 
 beforeEach(async () => {
-  home = await mkdtemp(join(tmpdir(), 'devrelay-dag-'))
+  home = await mkdtemp(join(tmpdir(), 'torch-dag-'))
   project = join(home, '隔离 项目')
   vi.stubEnv('HOME', home).stubEnv('USERPROFILE', home)
   service = new TaskService(fileTaskStore(project))
@@ -45,7 +45,7 @@ const record = (dir: string) => readFile(join(dir, 'task.json'), 'utf8')
 
 async function prepare(switchCurrent = false) {
   const { id } = await service.create('并行任务', undefined, switchCurrent)
-  const dir = join(project, '.devrelay/tasks', id)
+  const dir = join(project, '.torch/tasks', id)
   await writeFile(join(dir, 'prd.md'), prd)
   await writeFile(join(dir, 'implement.md'), plan)
   return { id, dir }
@@ -295,7 +295,7 @@ it('项目锁覆盖创建和切换，等待超时不删现有锁，错误释放�
   expect(tasks).toHaveLength(1)
   const { id, dir } = await prepare(true)
   const digest = await start()
-  const path = join(project, '.devrelay/.task.lock')
+  const path = join(project, '.torch/.task.lock')
   await expect(service.claimDag(digest, ['T04'])).rejects.toThrow()
   await expect(stat(path)).rejects.toMatchObject({ code: 'ENOENT' })
   const store = fileTaskStore(project)
