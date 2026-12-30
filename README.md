@@ -2,7 +2,24 @@
 
 DevRelay 是面向 Codex 的轻量级开发工作流工具，设计灵感来自 [Trellis](https://github.com/mindfold-ai/Trellis)。它用 Markdown 保存需求、实施计划和验收证据，用本地 JSON 记录进度。换一个会话，也能从上次停下的步骤继续。
 
-**开发中 · 仅适配 Codex**　已支持从本地构建的 CLI 初始化项目，尚未发布到 npm。
+**Alpha 试用版 · 仅适配 Codex**
+
+## 用 npm 试用
+
+需要 Node.js 22.12 或更高版本。在业务项目根目录运行以下命令，首次试用建议选择空目录。
+
+```sh
+npx @m4gic7/devrelay@alpha init
+node .devrelay/scripts/devrelay.mjs status
+```
+
+看到 `idle` 后，用 Codex 打开该目录即可开始使用。升级前先预览变更，确认后再执行最后一条命令。
+
+```sh
+npx @m4gic7/devrelay@alpha version
+npx @m4gic7/devrelay@alpha update --dry-run
+npx @m4gic7/devrelay@alpha update
+```
 
 ## 开发计划
 
@@ -16,19 +33,17 @@ DevRelay 是面向 Codex 的轻量级开发工作流工具，设计灵感来自 
 - [x] 项目状态、状态机和任务服务自动化测试
 - [x] 创建任务切换保护、计划摘要校验与逐项验收证据检查
 - [x] `devrelay init`，支持入口合并、冲突预检和重复安装
+- [x] 本地多项目工作台，查看各项目的当前任务、历史、审批与验收记录
+- [x] 单任务 DAG 编排，支持并行认领、节点重试、跨会话恢复和工作台依赖图
 
 ### 下一阶段
 
 - [ ] 在独立项目中用 Codex 跑通五个角色协作、跨会话恢复、返工与归档
-- [ ] 补齐安装与异常恢复测试，发布首个可安装版本
-
-### 后续探索
-
-- [ ] 本地 Web 任务看板、审批和验收记录查看
+- [ ] 补齐安装与异常恢复测试
 
 详细步骤和验收场景见 [实现计划](IMPLEMENTATION_PLAN.md)。
 
-## 快速开始
+## 从源码构建
 
 需要 Node.js 22.12 或更高版本，以及有权访问仓库的 GitHub 账号。以下命令在仓库根目录运行。
 
@@ -77,20 +92,85 @@ node dist/devrelay.mjs update /path/to/project
 
 升级前备份项目并避免并发修改。替换按文件进行，清单最后写入。写入中断时不会自动回滚整批文件，可用同一构建再次预览并重试，若遇到不完整文件则先核对备份。
 
+## 在一个工作台查看多个项目
+
+当前 npm 上的 `0.1.0-alpha.1` 尚未提供 `project` 和 `dashboard` 命令。请使用本仓库源码、本地构建或由该构建安装的独立脚本。三种入口共用当前用户的项目清单，只需启动一次服务。
+
+新版 `init` 成功后自动登记项目。已有项目无需重装，即使没有 `.devrelay/install.json`，也可以在 DevRelay 源码仓库中用新版 CLI 接入。
+
+```sh
+npm run --silent dev -- project add /path/to/project-a
+npm run --silent dev -- project add /path/to/project-b
+npm run --silent dev -- project list
+npm run --silent dev -- dashboard
+```
+
+也可以从构建产物或已安装新版脚本的业务项目根目录启动。省略 `-C` 时进入总览，指定已登记路径可直接打开该项目。
+
+```sh
+# DevRelay 源码仓库
+npm run build
+node dist/devrelay.mjs dashboard -C /path/to/project-a --port 4310
+
+# 或在已安装新版脚本的业务项目根目录
+node .devrelay/scripts/devrelay.mjs dashboard
+```
+
+打开终端打印的本机网址。服务仅监听 `127.0.0.1`，默认自动选择空闲端口，用 Ctrl+C 停止。总览显示各项目的当前任务和近期历史。进入详情后，可切换项目和任务，从阶段或文件列表预览文档，再选择跟随当前任务。前台每 2 秒刷新，切回页面立即刷新。网页只读，浏览历史不会切换项目的当前任务，审批和任务流转仍由原有工作流处理。
+
+清单 `~/.config/devrelay/projects.json` 只记录项目的真实路径和格式版本，不扫描硬盘或复制任务。`project add` 省略路径时登记当前目录，重复登记会去重。安装成功但登记失败时，按终端提示修复配置后再运行 `project add`。`update` 不会自动登记。
+
+移除登记不会删除仓库、任务或指针。项目搬迁后，可用 `project list` 找到失联的旧路径，移除后再添加新路径。
+
+```sh
+node dist/devrelay.mjs project remove /path/to/project-b
+node dist/devrelay.mjs project add /path/to/new-project-b
+```
+
 ## 在 Codex 中使用
 
-用 Codex 打开已初始化项目的根目录，可以自然语言描述需求，也可以显式调用以下技能。
+用 Codex 打开已初始化项目的根目录，直接说想做什么。Codex 先看你的明确意图，再参考适用的项目约定，最后按实际影响和风险判断，无需你选模式。
+
+- 问原因、查代码、要建议时，Codex 只读调查并回答。新想法和方案比较默认只讨论，哪怕话题涉及数据迁移。之后要求实施时再判断。
+- 独立、明确、可逆、易验证的低风险小改，如修正多处文案错字，会直接处理并说明验证结果或限制。以上请求不建任务、不走审批，也不影响无关任务。
+- 明确要求建单、项目规定要走正式流程，或要求实施复杂、高风险改动时，才启动正式规划。即使只改一处权限逻辑，也要先规划。小改途中发现风险扩大时，Codex 会停下说明已做事项和风险。若你明确不建单又无法安全直接修改，会先讨论可行范围。
+
+你也可以直接调用技能。已有项目需用新版构建 [升级项目资源](#用本地构建升级业务项目) 才能使用新规则。
 
 | 技能 | 示例 | 行为 |
 | --- | --- | --- |
-| [relay-start](.agents/skills/relay-start/SKILL.md) | `$relay-start 给任务列表增加状态筛选` | 规划需求，按风险调研和设计，展示当前版本并等待批准 |
-| [relay-brainstorm](.agents/skills/relay-brainstorm/SKILL.md) | `$relay-brainstorm 帮我梳理用户管理的第一版范围` | 先查证据，每轮只问一个关键问题，更新 PRD 后提交计划供确认 |
-| [relay-continue](.agents/skills/relay-continue/SKILL.md) | `$relay-continue 查看上次做到哪一步` | 读取当前任务和文档。若仍在等待批准，仅展示计划 |
+| [relay-start](.agents/skills/relay-start/SKILL.md) | `$relay-start 给任务列表增加状态筛选` | 启动正式规划，展示当前版本并等待批准。另建并切换任务须先获同意 |
+| [relay-brainstorm](.agents/skills/relay-brainstorm/SKILL.md) | `$relay-brainstorm 帮我梳理用户管理的第一版范围` | 单独调用默认只讨论。澄清已有正式计划时才更新规划中的 PRD |
+| [relay-continue](.agents/skills/relay-continue/SKILL.md) | `$relay-continue 继续上次的开发任务` | 从原阶段恢复。“继续”和回答澄清问题均不等于批准 |
 | [relay-finish](.agents/skills/relay-finish/SKILL.md) | `$relay-finish 总结验收结果` | 核对证据、汇总交付内容。只有明确要求时才归档 |
 | [relay-init-spec](.agents/skills/relay-init-spec/SKILL.md) | `$relay-init-spec 调研本项目的现有规范` | 给出有源码依据的候选规则，经确认后增量保存 |
 | [relay-update-spec](.agents/skills/relay-update-spec/SKILL.md) | `$relay-update-spec 后端接口统一使用分页响应` | 先查重与检查冲突，展示差异并等待确认 |
 
-主会话按 [工作流](.devrelay/workflow.md) 协调 Plan、Research、Architect、Implement、Check 五个角色。计划获批后，Implement 按范围实施，Check 独立验收。失败项退回修复，缺少关键证据时暂停。
+正式任务由主会话按 [工作流](.devrelay/workflow.md) 协调 Plan、Research、Architect、Implement、Check 五个角色。用户批准当前计划版本后，Implement 按范围实施，Check 独立验收通过后才能完成。失败项退回修复，缺少关键证据时暂停。
+
+## 按需并行执行正式任务
+
+有独立分支或需要分步恢复时，Codex 可在 `implement.md` 首个步骤前单独写一行 `- DAG 并发上限：2`，并在每步填写前置依赖。没有这行的计划沿用普通流程。下面的例子中，先完成 T01，随后可并行处理 T02、T03，两者均成功后才能开始 T04。
+
+| 步骤 | 工作内容 | 步骤中的依赖行 |
+| --- | --- | --- |
+| T01 | 定义数据接口 | `- 前置依赖：无` |
+| T02 | 实现服务 | `- 前置依赖：T01` |
+| T03 | 基于接口样例开发页面 | `- 前置依赖：T01` |
+| T04 | 联调验证 | `- 前置依赖：T02,T03` |
+
+提交时冻结依赖与并发上限。批准并开始实施后，活跃的 Codex 主会话按就绪顺序、空闲名额和可用角色认领步骤，拆给独立的实施者。写同一文件或争用资源时串行。每收到一份结果就回写并补领，失败仅阻断下游。工作台可查看当前和历史任务的依赖、等待原因、尝试及产物引用。
+
+在已安装新版脚本的项目根目录，可用以下命令检查调度情况。所有 DAG 子命令均输出 JSON 并支持 `-C <项目路径>`。
+
+```sh
+node .devrelay/scripts/devrelay.mjs task dag status
+node .devrelay/scripts/devrelay.mjs task dag --help
+```
+
+具体命令见 [工作流第 6.1 节](.devrelay/workflow.md#61-启用-dag-的实施循环)。主会话用 `claim --expect <planDigest>` 认领，按返回的 `runId` 用 `done` 或 `fail` 回报。关闭会话后不会在后台继续调度。恢复时先核实在途执行者，确认已停止才用 `recover` 回收。用 `retry` 重置失败项，再认领会产生新标识。最近结果与产物引用随任务保存，详细记录追加到 `execution.md`。任务记录含后续结果预留空间上限为 64 KiB。
+
+全图成功后仍需当轮记录和独立验收。FAIL 只修复失败验收项并复验下游，BLOCKED 补证保留成功进度。普通任务文件保持 v1，启用图的任务为 v2。**旧 CLI 无法读取 v2 任务**，请统一使用支持 `task dag` 的构建。要回到普通流程，先停止在途执行者，用新版 `task replan` 清除旧图与批准，移除开关再提交确认。
 
 ## 让任务使用项目规范
 
@@ -131,6 +211,7 @@ node dist/devrelay.mjs task --help
 | --- | --- |
 | 创建与切换 | `create`、`list`、`current`、`use` |
 | 提交与批准 | `submit`、`approve`、`replan` |
+| 依赖与调度 | `dag status`、`dag claim`、`dag done`、`dag fail`、`dag retry`、`dag recover` |
 | 实施与验收 | `start`、`review`、`pass`、`fail`、`block` |
 | 完成与归档 | `complete`、`archive` |
 

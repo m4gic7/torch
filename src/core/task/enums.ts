@@ -32,6 +32,15 @@ export const TaskStatus = {
 export const taskStatus = z.enum(TaskStatus)
 export type TaskStatus = z.infer<typeof taskStatus>
 
+/** 步骤只保存执行状态。待执行节点能否认领由前置关系和空闲名额决定。 */
+export const DagStatus = {
+  PENDING: 'pending',
+  RUNNING: 'running',
+  SUCCEEDED: 'succeeded',
+  FAILED: 'failed',
+} as const
+export type DagStatus = typeof DagStatus[keyof typeof DagStatus]
+
 /** 验收报告的结论使用大写，与任务生命周期状态分开保存。 */
 export const ReviewResult = {
   PASS: 'PASS',

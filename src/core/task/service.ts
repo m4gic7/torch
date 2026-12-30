@@ -1,6 +1,10 @@
 // TaskService：提供创建、查询和状态流转的应用服务。
 import { createHash, randomUUID } from "node:crypto"
-import { ReviewResult, TaskStatus, TaskComplexity } from "./enums.js"
+import { DagStatus, ReviewResult, TaskStatus, TaskComplexity } from "./enums.js"
+import {
+  assertDagMatches, claimDag, dagView, doneDag, failDag, parseDag, reopenDag, retryDag,
+  type Dag, type DagNode,
+} from './dag.js'
 import { taskSchema, type Task } from "./schema.js"
 import { assertTransition } from './state-machine.js'
 import type { TaskStore } from '../../storage/task-store.js'
@@ -19,14 +23,18 @@ function parseContext(raw: string | null) {
   }
 }
 
+function assertApproved(task: Task) {
+  const { approved, approvedAt, revision } = task.approval
+  if (!approved || !approvedAt || revision !== task.planRevision) {
+    throw new Error("当前计划版本尚未获得批准，请重新规划")
+  }
+}
+
 export class TaskService {
   constructor(private readonly store: TaskStore) {}
 
   /** 先保存任务和初始文档，再将当前指针指向新任务。 */
   async create(title: string, complexity: TaskComplexity = TaskComplexity.NORMAL, switchCurrent = false): Promise<Task> {
-    if (!switchCurrent && await this.store.readCurrentId() !== null) {
-      throw new Error("已有当前任务，确认新建并切换时请使用 --switch")
-    }
     if (!title.trim()) throw new Error('任务标题不能为空')
     const now = new Date().toISOString()
     const slug = title.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 32) || 'task'
@@ -37,10 +45,15 @@ export class TaskService {
       planRevision: 1, approval: { approved: false, revision: null, approvedAt: null },
       review: { result: null, round: 0 }, createdAt: now, updatedAt: now,
     })
-    await this.store.write(task)
-    await this.store.createDocuments(id)
-    await this.store.writeCurrentId(id)
-    return task
+    return this.store.withLock(async () => {
+      if (!switchCurrent && await this.store.readCurrentId() !== null) {
+        throw new Error("已有当前任务，确认新建并切换时请使用 --switch")
+      }
+      await this.store.write(task)
+      await this.store.createDocuments(id)
+      await this.store.writeCurrentId(id)
+      return task
+    }, true)
   }
 
   /** 列出所有可读取的任务，包括已归档记录。 */
@@ -57,10 +70,12 @@ export class TaskService {
 
   /** 仅切换活动指针，不改变任务自身的进度。 */
   async use(id: string): Promise<Task> {
-    const task = await this.store.read(id)
-    if (task.status === TaskStatus.ARCHIVED) throw new Error('不能切换到已归档任务')
-    await this.store.writeCurrentId(id)
-    return task
+    return this.store.withLock(async () => {
+      const task = await this.store.read(id)
+      if (task.status === TaskStatus.ARCHIVED) throw new Error('不能切换到已归档任务')
+      await this.store.writeCurrentId(id)
+      return task
+    })
   }
 
   /** 角色清单按公共、专属顺序去重，返回路径和用途，不把文件全文塞进输出。 */
@@ -103,47 +118,114 @@ export class TaskService {
     if (task.status !== TaskStatus.PLANNING && task.planDigest !== digest) {
       throw new Error("计划材料已变更或缺少摘要，请先 task replan 并重新提交批准")
     }
-    return { data, digest, criteria: validatePlan(prd ?? "", plan ?? "") }
+    const criteria = validatePlan(prd ?? "", plan ?? "")
+    const dag = parseDag(plan ?? "")
+    if (task.status !== TaskStatus.PLANNING) assertDagMatches(task.dag, dag)
+    return { data, digest, criteria, dag }
   }
 
-  /** 进入实施或验收之前核对版本、批准和本轮证据。 */
-  private async validateMaterials(task: Task, to: TaskStatus) {
-    const { digest, criteria } = await this.planMaterials(task)
-    const read = (name: string) => this.store.readDocument(task.id, name)
-    if (to === TaskStatus.PENDING_APPROVAL || to === TaskStatus.APPROVED) return digest
+  /** 查询使用冻结图，调度前还会在锁内再次核对当前任务和版本。 */
+  private async currentDag() {
+    const task = await this.current()
+    if (!task) throw new Error('当前没有活动任务')
+    if (!task.dag) throw new Error('当前任务未启用 DAG')
+    const { digest } = await this.planMaterials(task)
+    return { task, dag: task.dag, digest }
+  }
 
-    const approval = task.approval
-    if (!approval.approved || !approval.approvedAt || approval.revision !== task.planRevision) {
-      throw new Error("当前计划版本尚未获得批准，请重新规划")
+  /** 只读返回当前图、就绪顺序和可用名额。 */
+  async dagStatus() {
+    const { task, dag, digest } = await this.currentDag()
+    return { id: task.id, planRevision: task.planRevision, planDigest: digest, status: task.status, ...dagView(dag) }
+  }
+
+  /** 一次调度只替换一次任务文件。空批次连更新时间也不改。 */
+  private updateDag<T extends DagNode | DagNode[]>(change: (dag: Dag, digest: string) => T): Promise<T> {
+    return this.store.withLock(async () => {
+      const { task, dag, digest } = await this.currentDag()
+      if (task.status !== TaskStatus.IMPLEMENTING) throw new Error('仅实施阶段可调度 DAG，需先批准并 task start')
+      assertApproved(task)
+      const result = change(dag, digest)
+      if (Array.isArray(result) && !result.length) return result
+      task.updatedAt = new Date().toISOString()
+      await this.store.write(taskSchema.parse(task))
+      return result
+    })
+  }
+
+  /** 摘要同时包含任务 ID 和版本，切换或重新规划后的旧认领请求无效。 */
+  claimDag(expect: string, ids: string[] = [], limit?: number) {
+    return this.updateDag((dag, digest) => {
+      if (expect !== digest) throw new Error('计划摘要与 --expect 不符，请重新查看 task dag status')
+      return claimDag(dag, ids, limit)
+    })
+  }
+
+  /** 回报当前执行尝试的成果，产物只保存引用。 */
+  doneDag(id: string, runId: string, summary: string, artifacts: string[] = []) {
+    return this.updateDag(dag => doneDag(dag, id, runId, summary, artifacts))
+  }
+
+  /** 节点失败和显式回收中断尝试都释放名额，等待人工决定重试。 */
+  failDag(id: string, runId: string, reason: string) {
+    return this.updateDag(dag => failDag(dag, id, runId, reason))
+  }
+
+  /** 只重置所指的失败尝试，重新认领时才产生新的 runId。 */
+  retryDag(id: string, runId: string) {
+    return this.updateDag(dag => retryDag(dag, id, runId))
+  }
+
+  /** 提交冻结定义，后续流转核对批准、节点进度和本轮证据。 */
+  private async validateMaterials(task: Task, next: Task) {
+    const to = next.status
+    const { digest, criteria, dag } = await this.planMaterials(task)
+    next.planDigest = digest
+    if (to === TaskStatus.PENDING_APPROVAL && dag) {
+      next.version = 2
+      next.dag = dag
     }
+    if (to === TaskStatus.PENDING_APPROVAL || to === TaskStatus.APPROVED) return
+    assertApproved(task)
+    const read = (name: string) => this.store.readDocument(task.id, name)
     if (to === TaskStatus.REVIEWING) {
+      if (task.dag?.nodes.some(node => node.status !== DagStatus.SUCCEEDED)) throw new Error('DAG 全部节点成功后才能送审')
       const record = latestRound(await read("execution.md"), task.planRevision, task.review.round + 1)
       if (!record.trim()) throw new Error("缺少本轮实施记录 execution.md")
+    }
+    if (to === TaskStatus.FAILED && next.dag) {
+      const report = latestRound(await read("check.md"), task.planRevision, task.review.round, true)
+      reopenDag(next.dag, validateReport(report, criteria, ReviewResult.FAIL))
     }
     if (to === TaskStatus.PASSED || to === TaskStatus.COMPLETED) {
       if (to === TaskStatus.COMPLETED && task.review.result !== ReviewResult.PASS) {
         throw new Error("验收结果不是 PASS，不能完成任务")
       }
       const report = latestRound(await read("check.md"), task.planRevision, task.review.round)
-      validateReport(report, criteria)
+      validateReport(report, criteria, ReviewResult.PASS)
     }
-    return digest
   }
 
   /** 先校验目标状态，再一次性保存状态和关联的批准、验收记录。 */
   async transition(to: TaskStatus): Promise<Task> {
+    return this.store.withLock(() => this.transitionLocked(to))
+  }
+
+  private async transitionLocked(to: TaskStatus): Promise<Task> {
     const task = await this.current()
     if (!task) throw new Error('当前没有活动任务')
     assertTransition(task.status, to)
     const now = new Date().toISOString()
     const next = { ...task, status: to, updatedAt: now }
-    if (to !== TaskStatus.PLANNING && to !== TaskStatus.ARCHIVED) {
-      next.planDigest = await this.validateMaterials(task, to)
+    if (to !== TaskStatus.PLANNING && (to !== TaskStatus.ARCHIVED || task.dag)) {
+      await this.validateMaterials(task, next)
     }
     if (to === TaskStatus.APPROVED) next.approval = { approved: true, revision: task.planRevision, approvedAt: now }
     if (to === TaskStatus.PLANNING) {
       // 新计划不能继承旧版本的批准或验收结果。
       next.planRevision += 1
+      next.version = 1
+      delete next.dag
       delete next.planDigest
       next.approval = { approved: false, revision: null, approvedAt: null }
       next.review = { result: null, round: 0 }
@@ -181,21 +263,39 @@ function validatePlan(prd: string, plan: string): string[] {
 }
 
 /** 只认最后一段的计划版本与验收轮次，防止复用历史结论。 */
-function latestRound(text: string | null, revision: number, round: number): string {
-  const sections = (text ?? "").split(/^##[ \t]+/m)
-  const [heading, ...body] = sections.at(-1)!.split("\n")
-  return sections.length > 1 && heading?.trim() === `v${revision} 第 ${round} 轮` ? body.join("\n") : ""
+function latestRound(text: string | null, revision: number, round: number, unique = false): string {
+  const sections = (text ?? "").split(/^##[ \t]+/m).slice(1)
+  const expected = `v${revision} 第 ${round} 轮`
+  const [heading, ...body] = (sections.pop() ?? "").split("\n")
+  if (heading?.trim() !== expected) return ""
+  // 同轮多个报告可能指向不同的失败项，不能任选一份决定返工范围。
+  if (unique && sections.some(section => section.split("\n", 1)[0]?.trim() === expected)) {
+    throw new Error("check.md 中本轮验收报告重复")
+  }
+  return body.join("\n")
 }
 
-function validateReport(report: string, ids: string[]) {
-  const conclusions = [...report.matchAll(/^结论[：:](.*)$/gm)]
-  if (conclusions.length !== 1 || conclusions[0]?.[1]?.trim() !== ReviewResult.PASS) {
-    throw new Error("check.md 缺少当前版本、本轮的独立 PASS 结论")
+/** 每项恰有一行可识别的结论和证据，只把当轮明确失败的 AC 交回实施。 */
+function validateReport(report: string, ids: string[], expected: typeof ReviewResult.PASS | typeof ReviewResult.FAIL) {
+  const conclusions = [...report.matchAll(/^[ \t]*结论[ \t]*[：:](.*)$/gm)]
+  if (conclusions.length !== 1 || conclusions[0]?.[1]?.trim() !== expected) {
+    throw new Error(`check.md 需要当前版本、本轮唯一的独立 ${expected} 结论`)
   }
-  const rows = report.split("\n").map(line => line.trim().split("|").map(cell => cell.trim()))
-    .filter(row => row[1]?.startsWith("AC-"))
-  const passed = new Set(rows.filter(row => row[2] === ReviewResult.PASS && row[3]).map(row => row[1]))
-  if (rows.length !== ids.length || ids.some(id => !passed.has(id))) {
-    throw new Error("check.md 需要逐项 PASS 和非空验收证据")
+  const remaining = new Set(ids)
+  const results = new Set<string>(Object.values(ReviewResult))
+  const failed: string[] = []
+  for (const line of report.split("\n")) {
+    const [prefix, id, result, evidence] = line.trim().split("|").map(cell => cell.trim())
+    if (!id?.startsWith("AC-")) continue
+    if (prefix || !remaining.delete(id) || !result || !results.has(result) || !evidence) {
+      throw new Error("check.md 需要逐项唯一的验收结论和非空证据")
+    }
+    if (expected === ReviewResult.PASS && result !== ReviewResult.PASS) {
+      throw new Error("check.md 需要逐项 PASS 和非空验收证据")
+    }
+    if (result === ReviewResult.FAIL) failed.push(id)
   }
+  if (remaining.size) throw new Error("check.md 未覆盖全部验收项")
+  if (expected === ReviewResult.FAIL && !failed.length) throw new Error("check.md 需要至少一项 FAIL")
+  return failed
 }

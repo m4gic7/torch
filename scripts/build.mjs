@@ -19,10 +19,16 @@ for (const name of ['index.md', 'common.md']) {
 // 业务项目无需安装源码工程的开发依赖。
 assets['AGENTS.md'] = assets['AGENTS.md'].replaceAll('npm run --silent dev --', 'node .devrelay/scripts/devrelay.mjs')
 
+// 工作台页面只内嵌进运行脚本，不写入目标项目的安装清单。
+const web = {}
+for (const file of ['index.html', 'app.js', 'style.css']) {
+  web[file] = await readFile(new URL(`../src/dashboard/web/${file}`, import.meta.url), 'utf8')
+}
+
 await build({
   entryPoints: ['src/cli.ts'],
   bundle: true,
-  define: { __DEVRELAY_ASSETS__: JSON.stringify(assets) },
+  define: { __DEVRELAY_ASSETS__: JSON.stringify(assets), __DEVRELAY_WEB__: JSON.stringify(web) },
   platform: 'node',
   target: 'node22',
   format: 'esm',

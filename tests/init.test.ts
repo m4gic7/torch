@@ -2,18 +2,23 @@ import { spawnSync } from 'node:child_process'
 import { copyFileSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
-import { afterEach, beforeEach, expect, it } from 'vitest'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
 const base = realpathSync(tmpdir())
 let project: string
+let home: string
 
 // 只复制构建产物，避免测试意外依赖源码目录和项目内的 node_modules。
 beforeEach(() => {
+  home = mkdtempSync(join(base, 'devrelay-init-home-'))
+  vi.stubEnv('HOME', home).stubEnv('USERPROFILE', home)
   project = mkdtempSync(join(base, 'devrelay-init-'))
   copyFileSync('dist/devrelay.mjs', join(project, 'devrelay.mjs'))
 })
 
 afterEach(() => {
+  vi.unstubAllEnvs()
+  rmSync(home, { recursive: true })
   if (realpathSync(project) !== project || !project.startsWith(join(base, 'devrelay-init-'))) {
     throw new Error('临时目录异常，拒绝清理')
   }
@@ -40,27 +45,38 @@ function snapshot() {
 
 it('在当前目录安装全部资源，安装后的脚本可独立查询和创建任务', () => {
   ok('devrelay.mjs', 'init')
+  expect(JSON.parse(ok('devrelay.mjs', 'project', 'list'))).toEqual([project])
   const text = (name: string) => readFileSync(join(project, name), 'utf8')
   for (const role of ['plan', 'research', 'architect', 'implement', 'check']) {
-    expect(text(`.codex/agents/relay-${role}.toml`)).toContain(`relay-${role}`)
+    const name = `.codex/agents/relay-${role}.toml`
+    expect(text(name)).toContain(`relay-${role}`)
+    expect(text(name)).toBe(readFileSync(name, 'utf8'))
   }
   for (const skill of ['start', 'brainstorm', 'continue', 'finish', 'init-spec', 'update-spec']) {
     expect(text(`.agents/skills/relay-${skill}/SKILL.md`)).toContain(`name: relay-${skill}`)
   }
-  expect(text('AGENTS.md')).toContain('.devrelay/workflow.md')
-  expect(text('AGENTS.md')).toContain('relay-init-spec')
-  expect(text('AGENTS.md')).toContain('relay-update-spec')
-  const brainstorm = '.agents/skills/relay-brainstorm/SKILL.md'
-  expect(text(brainstorm)).toBe(readFileSync(brainstorm, 'utf8'))
-  expect(text('AGENTS.md')).toContain(brainstorm)
-  for (const entry of ['start', 'continue']) {
-    expect(text(`.agents/skills/relay-${entry}/SKILL.md`)).toContain('relay-brainstorm')
+  const entry = text('AGENTS.md')
+  const source = readFileSync('AGENTS.md', 'utf8')
+  expect(entry).toContain(source.trimEnd().replaceAll('npm run --silent dev --', 'node .devrelay/scripts/devrelay.mjs'))
+  expect(entry).toContain('node .devrelay/scripts/devrelay.mjs task current')
+  expect(entry).not.toContain('npm run')
+  expect(entry).toContain('relay-init-spec')
+  expect(entry).toContain('relay-update-spec')
+  const skills = ['start', 'brainstorm', 'continue'].map(skill => `.agents/skills/relay-${skill}/SKILL.md`)
+  for (const name of ['.devrelay/workflow.md', ...skills]) {
+    expect(entry).toContain(name)
+    const content = text(name)
+    expect(content.trim()).not.toBe('')
+    expect(content).not.toContain('npm run --silent dev --')
+    expect(content).toBe(readFileSync(name, 'utf8'))
   }
-  expect(text('AGENTS.md')).toContain('node .devrelay/scripts/devrelay.mjs task current')
-  expect(text('AGENTS.md')).not.toContain('npm run')
-  expect(text('.devrelay/workflow.md').trim()).not.toBe('')
+  for (const skill of ['start', 'continue']) {
+    expect(text(`.agents/skills/relay-${skill}/SKILL.md`)).toContain('relay-brainstorm')
+  }
   for (const name of ['prd', 'research', 'design', 'implement', 'check']) {
-    expect(text(`.devrelay/templates/${name}.md`).trim()).not.toBe('')
+    const template = `.devrelay/templates/${name}.md`
+    expect(text(template).trim()).not.toBe('')
+    expect(text(template)).toBe(readFileSync(template, 'utf8'))
   }
   for (const dir of ['spec', 'tasks']) {
     expect(statSync(join(project, '.devrelay', dir)).isDirectory()).toBe(true)
@@ -77,6 +93,16 @@ it('在当前目录安装全部资源，安装后的脚本可独立查询和创�
   expect(task.title).toBe('独立运行')
   expect(JSON.parse(ok(cli, 'status')).current.id).toBe(task.id)
   expect(text(`.devrelay/tasks/${task.id}/prd.md`)).toBe(text('.devrelay/templates/prd.md'))
+  // 填写安装模板的原有字段即可提交，模板中的 DAG 示例不能自行启用图。
+  const dir = join(project, '.devrelay/tasks', task.id)
+  const template = text('.devrelay/templates/implement.md')
+  expect(readFileSync(join(dir, 'implement.md'), 'utf8')).toBe(template)
+  writeFileSync(join(dir, 'prd.md'), '- AC-01：独立运行')
+  writeFileSync(join(dir, 'implement.md'), template.replace('## T01：', '## T01：实现')
+    .replace('- 修改范围：', '- 修改范围：src').replace('- 验证方式：', '- 验证方式：单元测试'))
+  const submitted = JSON.parse(ok(cli, 'task', 'submit'))
+  expect(submitted.version).toBe(1)
+  expect(submitted.dag).toBeUndefined()
 })
 
 it('保留已有项目自定义规范，重复安装不会覆盖', () => {
@@ -123,8 +149,32 @@ it('路径参数和 -C 指向同一项目，重复安装保留原指令和已有
   expect(merged).toContain('.devrelay/workflow.md')
   ok('devrelay.mjs', 'task', 'create', '保留我的任务', '-C', target)
   const before = snapshot()
+  const registry = join(home, '.config/devrelay/projects.json')
+  const registered = statSync(registry)
   ok('devrelay.mjs', 'init', '-C', target)
   expect(snapshot()).toEqual(before)
+  expect(statSync(registry).mtimeMs).toBe(registered.mtimeMs)
+  expect(JSON.parse(readFileSync(registry, 'utf8'))).toEqual({ format: 1, projects: [target] })
+})
+
+it('登记失败保留安装成功的 JSON，修复配置后独立脚本可补登记', () => {
+  const dir = join(home, '.config/devrelay')
+  const file = join(dir, 'projects.json')
+  mkdirSync(dir, { recursive: true })
+  writeFileSync(file, '{')
+  const result = run('devrelay.mjs', 'init')
+  expect(result.status).toBe(0)
+  expect(result.stderr.match(/project add/g)).toHaveLength(1)
+  const data = JSON.parse(result.stdout)
+  expect(Object.keys(data).sort()).toEqual(['created', 'merged', 'project', 'unchanged'])
+  expect(data.created).toContain('.devrelay/install.json')
+  expect(readFileSync(file, 'utf8')).toBe('{')
+  rmSync(file)
+  const cli = '.devrelay/scripts/devrelay.mjs'
+  expect(JSON.parse(ok(cli, 'status')).state).toBe('idle')
+  expect(readdirSync(dir)).toEqual([])
+  ok(cli, 'project', 'add')
+  expect(JSON.parse(ok(cli, 'project', 'list'))).toEqual([project])
 })
 
 it('保留入口区块之外的用户新增指令，区块内发生改动则报告冲突', () => {
@@ -150,6 +200,7 @@ it('模板冲突时拒绝安装，不写入任何其他文件', () => {
   const before = snapshot()
   expect(run('devrelay.mjs', 'init').status).toBeGreaterThan(0)
   expect(snapshot()).toEqual(before)
+  expect(readdirSync(home)).toEqual([])
 })
 
 it('拒绝通过子目录符号链接写入项目外', () => {
@@ -160,6 +211,7 @@ it('拒绝通过子目录符号链接写入项目外', () => {
   symlinkSync(outside, join(target, '.codex/agents'), 'dir')
   expect(run('devrelay.mjs', 'init', '-C', target).status).toBeGreaterThan(0)
   expect(readdirSync(outside)).toEqual([])
+  expect(readdirSync(home)).toEqual([])
 })
 
 it('拒绝将规范目录作为符号链接写入项目外', () => {

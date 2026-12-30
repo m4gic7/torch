@@ -5,6 +5,8 @@ import pkg from '../package.json' with { type: 'json' }
 import { getStatus } from './core/project-status.js'
 import { TaskStatus, TaskComplexity } from './core/task/enums.js'
 import { TaskService } from './core/task/service.js'
+import { startDashboard } from './dashboard/server.js'
+import { addProject, listProjects, removeProject } from './storage/project-registry.js'
 import { fileTaskStore } from './storage/task-store.js'
 import { projectVersion } from './update.js'
 import { initProject } from './init.js'
@@ -19,6 +21,34 @@ cli.command('init [path]')
     if (path && options.project) throw new Error('请只提供一个目标目录')
     const result = await initProject(path ?? options.project ?? '.')
     console.log(JSON.stringify(result, null, 2))
+  })
+
+cli.command('dashboard')
+  .description('启动本机只读工作台，查看所有已登记项目')
+  .option('-C, --project <path>', '打开已登记项目的任务详情')
+  .option('--port <port>', '指定监听端口，默认由系统分配')
+  .action(async (options: { project?: string; port?: string }) => {
+    const { url } = await startDashboard(options)
+    console.log(url)
+  })
+
+const project = cli.command('project').description('管理本机工作台的项目登记')
+project.command('add [path]')
+  .description('登记已有 DevRelay 项目，默认使用当前目录')
+  .action(async (path = '.') => {
+    console.log(JSON.stringify(await addProject(path), null, 2))
+  })
+
+project.command('list')
+  .description('列出已登记的项目路径，包括已失联的项目')
+  .action(async () => {
+    console.log(JSON.stringify(await listProjects(), null, 2))
+  })
+
+project.command('remove <path>')
+  .description('取消登记，不改动项目文件')
+  .action(async (path: string) => {
+    console.log(JSON.stringify(await removeProject(path), null, 2))
   })
 
 for (const action of ['update', 'version'] as const) {
@@ -83,6 +113,56 @@ task.command('use <id>')
   .option('-C, --project <path>', '业务项目根目录', '.')
   .action(async (id: string, { project }: { project: string }) => {
     console.log(JSON.stringify(await new TaskService(fileTaskStore(project)).use(id), null, 2))
+  })
+
+const dag = task.command('dag').description('查看和调度当前任务的依赖图，输出 JSON')
+
+function dagCommand(name: string, description: string) {
+  return dag.command(name).description(description).option('-C, --project <path>', '业务项目根目录', '.')
+}
+
+dagCommand('status', '查看计划摘要、节点明细、就绪步骤和剩余名额')
+  .action(async ({ project }: { project: string }) => {
+    console.log(JSON.stringify(await new TaskService(fileTaskStore(project)).dagStatus(), null, 2))
+  })
+
+dagCommand('claim [ids...]', '按计划顺序认领就绪步骤，指定编号时须整批可领')
+  .requiredOption('--expect <planDigest>', 'task dag status 返回的当前计划摘要')
+  .option('--limit <n>', '本次最多认领的步骤数', value => {
+    if (!/^[1-9]\d*$/.test(value) || !Number.isSafeInteger(Number(value))) throw new Error('--limit 需要正安全整数')
+    return Number(value)
+  })
+  .action(async (ids: string[], { project, expect, limit }: { project: string; expect: string; limit?: number }) => {
+    const batch = await new TaskService(fileTaskStore(project)).claimDag(expect, ids, limit)
+    console.log(JSON.stringify(batch, null, 2))
+  })
+
+type Attempt = { project: string; run: string }
+
+function attemptCommand(name: string, description: string) {
+  return dagCommand(name + ' <T>', description).requiredOption('--run <runId>', '当前尝试的 UUID')
+}
+
+attemptCommand('done', '回报节点成功和产物引用')
+  .requiredOption('--summary <text>', '执行摘要')
+  .option('--artifact <ref...>', '产物引用，可重复指定')
+  .action(async (id: string, { project, run, summary, artifact }: Attempt & { summary: string; artifact?: string[] }) => {
+    const node = await new TaskService(fileTaskStore(project)).doneDag(id, run, summary, artifact)
+    console.log(JSON.stringify(node, null, 2))
+  })
+
+for (const [name, description] of [['fail', '回报节点失败'], ['recover', '确认旧执行者已停止后，将中断尝试回收为失败']] as const) {
+  attemptCommand(name, description)
+    .requiredOption('--reason <text>', '失败或中断原因')
+    .action(async (id: string, { project, run, reason }: Attempt & { reason: string }) => {
+      const node = await new TaskService(fileTaskStore(project)).failDag(id, run, reason)
+      console.log(JSON.stringify(node, null, 2))
+    })
+}
+
+attemptCommand('retry', '将最近失败的节点重置为待认领')
+  .action(async (id: string, { project, run }: Attempt) => {
+    console.log(JSON.stringify(await new TaskService(fileTaskStore(project)).retryDag(id, run), null, 2))
   })
 
 // 命令名是对外接口，只在这里映射目标状态；是否允许流转由状态机判断。

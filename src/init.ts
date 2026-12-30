@@ -3,6 +3,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import pkg from '../package.json' with { type: 'json' }
+import { addProject } from './storage/project-registry.js'
 import { begin, checkDirectories, digest, end, entryBlock, inspect, manifestName, readManifest, replaceFile, runtime } from './update.js'
 
 // 构建时注入与任务模板共用的资源清单。安装后的 CLI 也可独立初始化其他项目。
@@ -18,7 +19,7 @@ export async function initProject(target: string, action: 'init' | 'update' = 'i
     execFileSync(process.execPath, ['scripts/build.mjs'], { cwd: repo })
     const args = ['dist/devrelay.mjs', action, root]
     if (dryRun) args.push('--dry-run')
-    return JSON.parse(execFileSync(process.execPath, args, { cwd: repo, encoding: 'utf8' }))
+    return JSON.parse(execFileSync(process.execPath, args, { cwd: repo, encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'] }))
   }
 
   const updating = action === 'update'
@@ -106,6 +107,15 @@ export async function initProject(target: string, action: 'init' | 'update' = 'i
         await writeFile(path, content, { flag: 'wx', mode: name === runtime ? 0o755 : 0o644 })
       } else if (updated.includes(name) || merged.includes(name)) {
         await replaceFile(path, content)
+      }
+    }
+    // 只在实际安装成功后登记一次。用户目录不可写时仍保留安装结果和原有 JSON。
+    if (!updating) {
+      try {
+        await addProject(root)
+      } catch (error) {
+        const reason = error instanceof Error ? error.message : String(error)
+        console.error(`安装已成功，项目登记失败：${reason}。请修复后在项目根目录运行 devrelay project add`)
       }
     }
   }

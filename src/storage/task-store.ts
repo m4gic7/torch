@@ -1,6 +1,9 @@
 // 文件存储：项目摘要和任务服务共用同一套路径、指针和数据读取逻辑。
-import { lstat, mkdir, readFile, readdir, rename, stat, unlink, writeFile } from 'node:fs/promises'
+import { randomUUID } from 'node:crypto'
+import { lstat, mkdir, open, readFile, readdir, rename, stat, unlink, writeFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
+import { setTimeout as delay } from 'node:timers/promises'
+import { assertDagCapacity, DAG_MAX_BYTES } from '../core/task/dag.js'
 import { taskId, taskSchema, type Task } from '../core/task/schema.js'
 
 // 构建时由 esbuild 注入；源码运行和测试直接读取仓库中的默认模板。
@@ -26,6 +29,37 @@ function documentName(name: string) {
   return name
 }
 
+/** 先写完独占的临时文件，再原子替换，读者始终只看到完整内容。 */
+async function atomicWrite(path: string, text: string) {
+  const temp = `${path}.${randomUUID()}.tmp`
+  const handle = await open(temp, 'wx')
+  try {
+    try {
+      await handle.writeFile(text)
+    } finally {
+      await handle.close()
+    }
+    await rename(temp, path)
+  } catch (error) {
+    await unlink(temp)
+    throw error
+  }
+}
+
+/** 超时只报错，不以锁的年龄判断其他进程是否还在工作。 */
+async function acquireLock(path: string) {
+  for (let attempt = 0; attempt < 100; attempt++) {
+    try {
+      return await open(path, 'wx', 0o600)
+    } catch (error) {
+      if (missing(error)) throw new Error('当前没有活动任务')
+      if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error
+      await delay(20)
+    }
+  }
+  throw new Error(`任务写入忙，请稍后重试。若进程中断，确认没有写入者后再清理锁：${path}`)
+}
+
 export type TaskStore = ReturnType<typeof fileTaskStore>
 
 /** 为给定业务项目创建存储，查询时不主动创建目录。 */
@@ -38,7 +72,12 @@ export function fileTaskStore(root: string) {
   /** 只解析 JSON，允许项目状态查询独立校验摘要字段。 */
   async function readTask(id: string): Promise<unknown> {
     const path = join(taskDir(id), 'task.json')
-    return JSON.parse(await readFile(path, 'utf8'))
+    const raw = await readFile(path)
+    const task = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(raw))
+    if (task?.version === 2 && raw.byteLength > DAG_MAX_BYTES) {
+      throw new Error('DAG 任务记录超过 64 KiB，请精简后重试')
+    }
+    return task
   }
 
   /** 业务操作必须读取完整任务，防止错误的目录指针导致写错任务。 */
@@ -64,6 +103,26 @@ export function fileTaskStore(root: string) {
     readTask,
     read,
     readTemplate,
+    /** 当前指针和所有任务共用同一把写锁，完整覆盖读取、校验、写回。 */
+    async withLock<T>(work: () => Promise<T>, create = false): Promise<T> {
+      if (create) await mkdir(base, { recursive: true })
+      const path = join(base, '.task.lock')
+      const lock = await acquireLock(path)
+      try {
+        return await work()
+      } finally {
+        try {
+          // 锁被外部移走或替换时，不能删除后来者的锁。
+          const owned = await lock.stat()
+          const current = await lstat(path).catch(error => {
+            if (!missing(error)) throw error
+          })
+          if (current && owned.dev === current.dev && owned.ino === current.ino) await unlink(path)
+        } finally {
+          await lock.close()
+        }
+      }
+    },
     /** 上下文只允许项目内的普通文件，不跟随目录或文件符号链接。 */
     async contextFile(file: string, readSpec = false) {
       if (file.toLowerCase().startsWith(".devrelay/spec/") && !file.startsWith(".devrelay/spec/")) {
@@ -110,13 +169,12 @@ export function fileTaskStore(root: string) {
       }
       return result.sort((a, b) => b.createdAt.localeCompare(a.createdAt))
     },
-    /** 写完临时文件再替换，避免读取到半份 JSON。 */
+    /** 图记录写前预留后续步骤回报所需空间。 */
     async write(task: Task) {
+      assertDagCapacity(task)
       const dir = taskDir(task.id)
       await mkdir(dir, { recursive: true })
-      const path = join(dir, 'task.json')
-      await writeFile(`${path}.tmp`, JSON.stringify(task, null, 2) + '\n', 'utf8')
-      await rename(`${path}.tmp`, path)
+      await atomicWrite(join(dir, 'task.json'), JSON.stringify(task, null, 2) + '\n')
     },
     async readDocument(id: string, name: string): Promise<string | null> {
       return optionalText(join(taskDir(id), documentName(name)))
@@ -144,8 +202,7 @@ export function fileTaskStore(root: string) {
     async writeCurrentId(id: string) {
       const value = taskId.parse(id)
       await mkdir(base, { recursive: true })
-      await writeFile(`${pointer}.tmp`, `${value}\n`, 'utf8')
-      await rename(`${pointer}.tmp`, pointer)
+      await atomicWrite(pointer, `${value}\n`)
     },
     /** 归档只清理当前指针，历史记录留在原任务目录。 */
     async clearCurrentId() {

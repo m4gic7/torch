@@ -1,25 +1,30 @@
 {
-  "name": "devrelay",
-  "version": "0.1.0-dev.0",
-  "private": true,
+  "name": "@m4gic7/devrelay",
+  "version": "0.1.0-alpha.1",
+  "description": "面向 Codex 的本地开发工作流与任务管理 CLI",
+  "repository": { "type": "git", "url": "git+https://github.com/m4gic7/devrelay.git" },
+  "files": ["dist/devrelay.mjs"],
+  "publishConfig": { "registry": "https://registry.npmjs.org/", "access": "public", "tag": "alpha" },
   "type": "module",
   "packageManager": "pnpm@10.28.2",
   "engines": { "node": ">=22.12.0" },
   "bin": { "devrelay": "dist/devrelay.mjs" },
   "scripts": {
+    "prepack": "npm run check",
     "dev": "tsx src/cli.ts",
     "typecheck": "tsc --noEmit",
     "test": "npm run build && vitest run",
     "build": "node scripts/build.mjs",
     "check": "npm run typecheck && npm test && node dist/devrelay.mjs status"
   },
-  "dependencies": { "commander": "^14.0.2", "zod": "^4.3.6" },
   "devDependencies": {
     "@types/node": "^22.19.0",
+    "commander": "^14.0.2",
     "esbuild": "^0.27.3",
     "tsx": "^4.21.0",
     "typescript": "~5.9.3",
-    "vitest": "^4.0.18"
+    "vitest": "^4.0.18",
+    "zod": "^4.3.6"
   },
   "pnpm": { "onlyBuiltDependencies": ["esbuild"] }
 }

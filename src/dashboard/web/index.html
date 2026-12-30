@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>全局工作台 · DevRelay</title>
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <header class="top">
+    <div class="bar row">
+      <button class="brand row" id="home" type="button" aria-label="DevRelay 全部项目">
+        <svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true">
+          <rect width="28" height="28" rx="7" fill="#5058d9"/>
+          <path d="M6 5h8a7 7 0 0 1 0 14h-2m-5-5 5 5-5 5m-1-14 4 4-4 4" stroke="white" fill="none" stroke-width="2.5" stroke-linejoin="round"/>
+        </svg>
+        DevRelay
+      </button>
+      <span class="separator" aria-hidden="true">/</span>
+      <span id="scope">全局工作台</span>
+      <button id="back" type="button" class="link row" hidden>全部项目</button>
+      <div class="sync row" id="sync" role="status">正在连接</div>
+    </div>
+  </header>
+  <main>
+    <div id="connection" class="notice" role="alert" hidden></div>
+    <div id="warning" class="notice" role="alert" hidden></div>
+    <section id="overview" aria-label="项目总览">
+      <h1>全部项目</h1>
+      <p class="muted">正在读取本机项目…</p>
+    </section>
+    <div id="workspace" hidden>
+      <button class="row" type="button" id="toggle" aria-controls="navigation" aria-expanded="false">切换项目和任务</button>
+      <nav id="navigation" aria-label="项目和任务"></nav>
+      <section id="detail" aria-label="任务详情">
+        <div id="summary"></div>
+        <div id="plan"></div>
+      </section>
+      <aside id="artifacts" aria-label="下一步和产物"></aside>
+    </div>
+  </main>
+  <dialog id="drawer" aria-labelledby="file-name">
+    <header class="drawer-head row">
+      <div>
+        <h2 id="file-name"></h2>
+        <div class="mono" id="file-path"></div>
+      </div>
+      <button id="close" type="button" aria-label="关闭预览" autofocus></button>
+    </header>
+    <div id="offline" class="notice" role="alert" hidden></div>
+    <article id="document" tabindex="0" aria-label="文件内容"></article>
+  </dialog>
+</body>
+</html>
