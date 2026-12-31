@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest'
-import { getStatus, type ProjectReader } from '../src/core/project-status.js'
-import { TaskStatus } from '../src/core/task/enums.js'
-import { fileTaskStore } from '../src/storage/task-store.js'
+import { getStatus, type ProjectReader } from '../../src/core/project-status.js'
+import { TaskStatus } from '../../src/core/task/enums.js'
+import { fileTaskStore } from '../../src/storage/task-store.js'
 
 const task = { version: 1, id: 'demo', title: '示例', status: TaskStatus.PLANNING }
 const reader: ProjectReader = {

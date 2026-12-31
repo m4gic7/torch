@@ -4,7 +4,7 @@ import { lstatSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync,
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { DagStatus } from '../src/core/task/enums.js'
+import { DagStatus } from '../../src/core/task/enums.js'
 
 const cli = resolve('dist/torch.mjs')
 const manifest = '.torch/install.json'

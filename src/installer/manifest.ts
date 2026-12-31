@@ -1,8 +1,8 @@
-import { createHash, randomUUID } from 'node:crypto'
-import { lstat, readFile, rename, unlink, writeFile } from 'node:fs/promises'
+import { readFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { z } from 'zod'
-import pkg from '../package.json' with { type: 'json' }
+import pkg from '../../package.json' with { type: 'json' }
+import { checkDirectories, inspect } from '../shared/fs.js'
 
 export const manifestName = '.torch/install.json'
 export const runtime = '.torch/scripts/torch.mjs'
@@ -15,24 +15,6 @@ const schema = z.strictObject({
   files: z.record(z.string(), z.string().regex(/^[0-9a-f]{64}$/))
     .refine(files => !!files[runtime] && !!files['AGENTS.md']),
 })
-
-/** 仅缺失路径视作可补齐，权限等异常直接中止。 */
-export async function inspect(path: string) {
-  try {
-    return await lstat(path)
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null
-    throw error
-  }
-}
-
-/** 自上而下预检目录，不跟随项目内的符号链接。 */
-export async function checkDirectories(root: string, dirs: Set<string>) {
-  for (const dir of dirs) {
-    const info = await inspect(join(root, dir))
-    if (info && !info.isDirectory()) throw new Error(`目标不是普通目录或为符号链接：${dir}`)
-  }
-}
 
 /** 清单只提供旧内容的摘要，永不作为写入路径来源。 */
 export async function readManifest(root: string) {
@@ -57,11 +39,6 @@ export async function projectVersion(target: string) {
   return { project: root, cliVersion: pkg.version, installedVersion: manifest?.version ?? null }
 }
 
-/** 入口摘要只包含两个标记及其中的内容。 */
-export function digest(content: string) {
-  return createHash('sha256').update(content).digest('hex')
-}
-
 /** 返回唯一且有序的入口区块，拒绝部分缺失或重复的标记。 */
 export function entryBlock(text: string) {
   const start = text.indexOf(begin)
@@ -70,18 +47,4 @@ export function entryBlock(text: string) {
     throw new Error('AGENTS.md 托管标记缺失、重复或顺序异常')
   }
   return text.slice(start, finish + end.length)
-}
-
-/** 同目录临时写入再替换，保留原文件权限。 */
-export async function replaceFile(path: string, content: string) {
-  const temp = path + '.' + randomUUID() + '.tmp'
-  const info = await lstat(path)
-  if (!info.isFile()) throw new Error(`目标不是普通文件：${path}`)
-  await writeFile(temp, content, { flag: 'wx', mode: info.mode & 0o777 })
-  try {
-    await rename(temp, path)
-  } catch (error) {
-    await unlink(temp)
-    throw error
-  }
 }

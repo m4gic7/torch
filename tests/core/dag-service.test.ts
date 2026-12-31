@@ -5,9 +5,9 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { promisify } from 'node:util'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { DagStatus, ReviewResult, TaskStatus } from '../src/core/task/enums.js'
-import { TaskService } from '../src/core/task/service.js'
-import { fileTaskStore } from '../src/storage/task-store.js'
+import { DagStatus, ReviewResult, TaskStatus } from '../../src/core/task/enums.js'
+import { TaskService } from '../../src/core/task/service.js'
+import { fileTaskStore } from '../../src/storage/task-store.js'
 
 const cli = resolve('dist/torch.mjs')
 const prd = ['01', '02', '03', '04'].map(id => `- AC-${id}：目标${id}`).join('\n')

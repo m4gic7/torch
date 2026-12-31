@@ -4,7 +4,7 @@ import { open, realpath } from 'node:fs/promises'
 import { basename, join } from 'node:path'
 import { DAG_MAX_BYTES } from '../core/task/dag.js'
 import { taskId, taskSchema } from '../core/task/schema.js'
-import { inspect } from '../update.js'
+import { inspect } from '../shared/fs.js'
 import type { Detail } from './types.js'
 
 export const documents = [

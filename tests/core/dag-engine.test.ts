@@ -2,9 +2,9 @@ import { describe, expect, it } from 'vitest'
 import {
   assertDagCapacity, assertDagMatches, claimDag, DAG_MAX_BYTES, dagView, doneDag,
   failDag, parseDag, reopenDag, retryDag, type Dag,
-} from '../src/core/task/dag.js'
-import { DagStatus, TaskComplexity, TaskStatus } from '../src/core/task/enums.js'
-import { taskSchema, taskSummary, type Task } from '../src/core/task/schema.js'
+} from '../../src/core/task/dag.js'
+import { DagStatus, TaskComplexity, TaskStatus } from '../../src/core/task/enums.js'
+import { taskSchema, taskSummary, type Task } from '../../src/core/task/schema.js'
 
 const flag = '- DAG 并发上限：2'
 function step(num: string, dependsOn = '无') {

@@ -5,12 +5,12 @@ import { request, type Server } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { claimDag, doneDag, parseDag } from '../src/core/task/dag.js'
-import { TaskComplexity, TaskStatus } from '../src/core/task/enums.js'
-import { startDashboard } from '../src/dashboard/server.js'
-import type { Snapshot } from '../src/dashboard/types.js'
-import { addProject, removeProject } from '../src/storage/project-registry.js'
-import { fileTaskStore } from '../src/storage/task-store.js'
+import { claimDag, doneDag, parseDag } from '../../src/core/task/dag.js'
+import { TaskComplexity, TaskStatus } from '../../src/core/task/enums.js'
+import { startDashboard } from '../../src/dashboard/server.js'
+import type { Snapshot } from '../../src/dashboard/types.js'
+import { addProject, removeProject } from '../../src/storage/project-registry.js'
+import { fileTaskStore } from '../../src/storage/task-store.js'
 
 let base: string, home: string, registry: string
 let a: string, b: string

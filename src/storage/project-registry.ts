@@ -4,7 +4,7 @@ import { homedir } from 'node:os'
 import { isAbsolute, join, resolve } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { z } from 'zod'
-import { checkDirectories, inspect } from '../update.js'
+import { checkDirectories, inspect } from '../shared/fs.js'
 
 const registry = z.strictObject({
   format: z.literal(1),

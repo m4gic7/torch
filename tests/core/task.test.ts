@@ -3,10 +3,10 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
-import { TaskService } from '../src/core/task/service.js'
-import { TaskStatus, ReviewResult } from '../src/core/task/enums.js'
-import { assertTransition } from '../src/core/task/state-machine.js'
-import { fileTaskStore } from '../src/storage/task-store.js'
+import { TaskService } from '../../src/core/task/service.js'
+import { TaskStatus, ReviewResult } from '../../src/core/task/enums.js'
+import { assertTransition } from '../../src/core/task/state-machine.js'
+import { fileTaskStore } from '../../src/storage/task-store.js'
 
 const projects: string[] = []
 

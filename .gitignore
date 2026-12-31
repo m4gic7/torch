@@ -1,11 +1,17 @@
 node_modules/
 dist/
 coverage/
-.DS_Store
-.torch/.current-task
+*.tgz
 *.log
+
+.DS_Store
 .idea/
-.torch/tasks/
 .env
 .env.*
 !.env.example
+
+# 本地任务、指针和写锁
+.torch/tasks/
+.torch/.current-task
+.torch/.current-task.*.tmp
+.torch/.task.lock

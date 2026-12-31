@@ -2,11 +2,11 @@ import { mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from '
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { claimDag, doneDag, failDag, parseDag, retryDag } from '../src/core/task/dag.js'
-import { DagStatus, TaskComplexity, TaskStatus } from '../src/core/task/enums.js'
-import { snapshotReader } from '../src/dashboard/snapshot.js'
-import { addProject } from '../src/storage/project-registry.js'
-import { fileTaskStore } from '../src/storage/task-store.js'
+import { claimDag, doneDag, failDag, parseDag, retryDag } from '../../src/core/task/dag.js'
+import { DagStatus, TaskComplexity, TaskStatus } from '../../src/core/task/enums.js'
+import { snapshotReader } from '../../src/dashboard/snapshot.js'
+import { addProject } from '../../src/storage/project-registry.js'
+import { fileTaskStore } from '../../src/storage/task-store.js'
 
 let home: string, root: string, projectId: string
 let reader: ReturnType<typeof snapshotReader>

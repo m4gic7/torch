@@ -25,6 +25,14 @@ for (const file of ['index.html', 'app.js', 'style.css']) {
   web[file] = await readFile(new URL(`../src/dashboard/web/${file}`, import.meta.url), 'utf8')
 }
 
+// 业务项目只复制单个脚本，随脚本保留项目及内嵌依赖的许可证。
+const licenses = []
+for (const name of ['torch', 'commander', 'zod']) {
+  const file = name === 'torch' ? '../LICENSE' : `../node_modules/${name}/LICENSE`
+  const text = await readFile(new URL(file, import.meta.url), 'utf8')
+  licenses.push(`// ${name}\n${text.trimEnd().replace(/^/gm, '// ')}`)
+}
+
 await build({
   entryPoints: ['src/cli.ts'],
   bundle: true,
@@ -35,4 +43,5 @@ await build({
   outfile: 'dist/torch.mjs',
   // Commander loads Node built-ins with CommonJS require.
   banner: { js: "import { createRequire } from 'node:module'; const require = createRequire(import.meta.url);" },
+  footer: { js: licenses.join('\n\n') },
 })

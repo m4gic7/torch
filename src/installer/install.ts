@@ -2,9 +2,11 @@ import { execFileSync } from 'node:child_process'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import pkg from '../package.json' with { type: 'json' }
-import { addProject } from './storage/project-registry.js'
-import { begin, checkDirectories, digest, end, entryBlock, inspect, manifestName, readManifest, replaceFile, runtime } from './update.js'
+import pkg from '../../package.json' with { type: 'json' }
+import { digest } from '../shared/digest.js'
+import { checkDirectories, inspect, replaceFile } from '../shared/fs.js'
+import { addProject } from '../storage/project-registry.js'
+import { begin, end, entryBlock, manifestName, readManifest, runtime } from './manifest.js'
 
 // 构建时注入与任务模板共用的资源清单。安装后的 CLI 也可独立初始化其他项目。
 declare const __TORCH_ASSETS__: Record<string, string>
@@ -15,7 +17,7 @@ export async function initProject(target: string, action: 'init' | 'update' = 'i
   const root = resolve(target)
   if (typeof __TORCH_ASSETS__ === 'undefined') {
     // tsx 开发入口也走本次构建的产物，不能把 TypeScript 源码当作运行脚本复制。
-    const repo = fileURLToPath(new URL('../', import.meta.url))
+    const repo = fileURLToPath(new URL('../../', import.meta.url))
     execFileSync(process.execPath, ['scripts/build.mjs'], { cwd: repo })
     const args = ['dist/torch.mjs', action, root]
     if (dryRun) args.push('--dry-run')
@@ -38,6 +40,7 @@ export async function initProject(target: string, action: 'init' | 'update' = 'i
         continue
       }
     } else {
+      // AGENTS.md 的摘要只包含两个标记及其中的内容。
       hashes[name] = digest(name === 'AGENTS.md' ? entry : content)
     }
     const parts = name.split('/')
