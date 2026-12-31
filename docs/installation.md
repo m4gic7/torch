@@ -16,7 +16,7 @@ node dist/torch.mjs status -C ../my-app
 | 目标项目中的路径 | 用途 |
 | --- | --- |
 | `AGENTS.md` | 在原文后追加带有 `torch:start` 和 `torch:end` 标记的 Codex 入口 |
-| `.codex/agents/`、`.agents/skills/` | 五个协作角色和六个技能 |
+| `.codex/agents/`、`.agents/skills/` | 五个协作角色和七个内置技能，含 `$torch-skill` 管理入口 |
 | `.torch/scripts/torch.mjs` | 带有工作台和模板的独立脚本 |
 | `.torch/workflow.md`、`.torch/templates/` | 工作流和五份任务文档模板 |
 | `.torch/spec/` | 只补齐缺失的规范索引和通用规范模板，保留已有规则 |
@@ -26,6 +26,8 @@ node dist/torch.mjs status -C ../my-app
 重复执行 `init` 会跳过相同内容，补齐缺失资源。同名文件内容不同、托管标记异常或路径检查失败时，预检会中止本次写入。安装不会复制源码仓库的任务、项目规范或 Git 配置。
 
 安装成功后，torch 将真实路径登记到本机工作台。如果终端提示“安装已成功，项目登记失败”，修复提示中的配置问题后执行 `node dist/torch.mjs project add ../my-app` 即可。详情见[项目登记](cli.md#项目登记与工作台)。
+
+独立脚本内嵌管理命令和工作台，不包含你的第三方技能或注册表。同一用户的项目共享[全局技能](cli.md#全局技能)。旧项目需要按下文升级脚本、入口和角色指引，已有技能无需重新引入。换到另一台机器时需在该机器上重新选择来源。
 
 如果团队希望共享工作流并把任务留在本机，保留安装资源和清单，在业务项目的 `.gitignore` 加入以下条目。`init` 不会修改 Git 忽略规则。
 

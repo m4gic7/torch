@@ -306,7 +306,7 @@ it('源码、构建产物与安装脚本同样可启动，移除旧项目不改�
   const cli = resolve('dist/torch.mjs')
   const run = (...args: string[]) => execFileSync(process.execPath, [cli, ...args], { cwd: base, encoding: 'utf8' })
   const installed = JSON.parse(run('init', a))
-  expect(installed.created.join('\n')).not.toMatch(/index\.html|app\.js|style\.css/)
+  expect(installed.created.join('\n')).not.toMatch(/index\.html|app\.js|skills\.js|style\.css/)
   await writeTask(a, '新版项目')
   await writeTask(b, '旧项目')
   const store = fileTaskStore(a)
@@ -331,7 +331,7 @@ it('源码、构建产物与安装脚本同样可启动，移除旧项目不改�
       })
       const denied = await fetch(url + '/api/snapshot?' + new URLSearchParams({ ...history, file: 'report.txt' }))
       expect(denied.status).toBe(400)
-      for (const [file, path] of [['index.html', '/'], ['app.js', '/app.js'], ['style.css', '/style.css']] as const) {
+      for (const [file, path] of [['index.html', '/'], ['app.js', '/app.js'], ['skills.js', '/skills.js'], ['style.css', '/style.css']] as const) {
         const response = await fetch(url + path)
         expect(response.status).toBe(200)
         const body = await response.text()

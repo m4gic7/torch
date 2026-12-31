@@ -115,20 +115,25 @@ it('同版本按摘要升级，保留入口前后内容和项目数据，预览�
   const old = entry.trimEnd().replace('# torch', '# OLD')
   data.files['AGENTS.md'] = hash(old)
   write('AGENTS.md', '前言\n' + old + '\n后记')
+  // 模拟尚无全局技能管理入口的旧版安装。
+  const added = '.agents/skills/torch-skill/SKILL.md'
+  delete data.files[added]
+  rmSync(file(added))
   write(manifest, JSON.stringify(data))
   rmSync(file(template))
   const before = snapshot()
   const preview = ok('update', root, '--dry-run')
   expect(snapshot()).toEqual(before)
-  expect(preview.created).toEqual([template])
+  expect(preview.created.sort()).toEqual([added, template].sort())
   expect(preview.updated.sort()).toEqual([...managed, 'AGENTS.md', manifest].sort())
   expect(ok('update', '-C', root).updated.sort()).toEqual(preview.updated)
-  for (const name of [workflow, ...skills, implementation, ...roles]) {
+  for (const name of [workflow, ...skills, added, implementation, ...roles]) {
     expect(read(name)).toBe(readFileSync(name, 'utf8'))
   }
   expect(read(runtime)).toBe(readFileSync(cli, 'utf8'))
   expect(read('AGENTS.md')).toBe('前言\n' + entry + '后记')
   expect(read('AGENTS.md')).toContain(`node ${runtime} task current`)
+  expect(read('AGENTS.md')).toContain(`node ${runtime} skill list`)
   expect(read('AGENTS.md')).not.toContain('npm run')
   expect(preserved.map(read)).toEqual(values)
   const after = snapshot()

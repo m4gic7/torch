@@ -8,7 +8,7 @@ import { printJson } from './common.js'
 /** 注册工作台及其项目登记命令。 */
 export function registerProjectCommands(cli: Command) {
   cli.command('dashboard')
-    .description('启动本机只读工作台，查看所有已登记项目')
+    .description('启动本机工作台，只读查看项目和任务，管理全局技能')
     .option('-C, --project <path>', '打开已登记项目的任务详情')
     .option('--port <port>', '指定监听端口，默认由系统分配')
     .action(async (options: { project?: string; port?: string }) => {

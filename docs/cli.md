@@ -38,11 +38,60 @@ node .torch/scripts/torch.mjs task dag claim --help
 
 `init` 成功后会尝试登记。旧项目即使没有安装清单也可以手动加入。登记表 `~/.config/torch/projects.json` 只保存格式版本和去重后的项目路径。项目搬迁时，先用 `project list` 找到旧路径，用 `project remove` 移除后再 `project add` 新位置。
 
-服务只监听 `127.0.0.1`，默认选取空闲端口。打开终端输出的地址即可查看任务和文件。前台每 2 秒刷新一次，切回标签页会立即刷新。查看历史不会改动当前任务。按 `Ctrl+C` 停止服务。
+服务只监听 `127.0.0.1`，默认选取空闲端口。任务视图只读，前台每 2 秒刷新一次，切回标签页会立即刷新。查看历史不会改动当前任务。顶部「技能管理」可更改全局技能，即使没有登记项目也可使用。按 `Ctrl+C` 停止服务。
+
+## 全局技能
+
+同一个用户只需引入一次。无需进入项目或创建任务，在任意目录用独立脚本的完整路径即可管理。已有项目可按[升级指南](installation.md#升级已有安装)更新 Codex 入口。
+
+**通过 Codex 选择**　发送 `$torch-skill 分析 ~/my-skills/java-review 的适用范围，先不要引入`。当前会话检查第三方说明和已有能力，解释重叠、风险及推荐依据。确认前可以改选，也可以取消。推荐本身不修改设置。
+
+**通过工作台选择**　运行 `node .torch/scripts/torch.mjs dashboard`，打开「技能管理 → 引入技能」，搜索本机技能或指定公开 GitHub 来源。预览后确认引入。工作台与 CLI 没有内置 AI 服务。显示「待分析」时，可复制「交给 Codex 分析」的请求发到活动会话。CLI 预览中的 `codexRequest` 用途相同。
+
+| 模式 | 何时使用 |
+| --- | --- |
+| 独立 `standalone`（默认） | 点名或任务需要时按需使用，不绑定工作流阶段 |
+| 增强 `enhance` | 在指定阶段补充某项专业能力，例如验收阶段检查 Java 事务 |
+| 替换 `replace` | 在适用时接替指定阶段的同一专业方法，保留审批、DAG 和独立验收 |
+
+增强和替换都需指定阶段 `--phase` 与专业目标 `--target`。同一阶段和目标只能启用一个替换者。阶段可选 `brainstorm`、`plan`、`research`、`architect`、`implement`、`check`、`finish`。Codex 还会结合实际文件与调用关系决定是否使用该技能。
+
+### 用命令行引入
+
+从已安装项目运行下面的示例。将 `dir` 改为包含 `SKILL.md` 的目录。只做预览时执行前两行即可。核对内容后，将 `TOKEN` 替换成预览返回的 `token`，再执行第三行。
+
+```sh
+dir="$HOME/my-skills/java-review"
+node .torch/scripts/torch.mjs skill inspect "$dir"
+node .torch/scripts/torch.mjs skill add "$dir" --confirm TOKEN --mode enhance --phase check --target java-review
+```
+
+省略 `--mode`、`--phase`、`--target` 即按独立模式引入。同名异源和 `torch-` 保留名会被拒绝。预览与确认之间如果内容或注册表已变化，请重新预览并核对差异。
+
+| 命令 | 用途 |
+| --- | --- |
+| `skill discover` | 列出 `~/.agents/skills`、`~/.codex/skills` 可识别的本机技能，可用返回的 `user:` 标识作为来源 |
+| `skill inspect <source>`、`skill add <source>` | 预览来源、内容、资源、摘要和冲突。只有 `add` 加 `--confirm <token>` 才登记 |
+| `skill list` | 查看注册表修订号 `revision`、当前模式、分析记录及失效原因 |
+| `skill configure <name> --revision <n> --mode standalone` | 改回独立模式。其他模式另附阶段和目标 |
+| `skill enable <name> --revision <n>`、`skill disable <name> --revision <n>` | 启用或禁用 |
+| `skill analyze <name>` | 获取重分析请求。附 `--revision <n> --analysis '<JSON>'` 可保存本次建议，不改变模式 |
+| `skill update <name>` | 预览新旧差异。附 `--confirm <token>` 确认更新，保留启用状态和模式，内容变化后旧分析失效 |
+| `skill remove <name> --revision <n>` | 解除登记，仅回收未被修改且无引用的托管副本 |
+| `skill candidates [--phase <phase>]` | 列出可选摘要及跳过的失效项。省略阶段时只列独立技能 |
+| `skill read <name> --expect <digest>` | 核验候选的完整内容摘要后读取正文和资源清单 |
+
+修改时用最近一次 `skill list` 返回的 `revision` 替换 `<n>`。`add` 确认时也可附 `--analysis`。分析 JSON 由 Codex 根据预览生成，包含完整摘要 `digest`、建议模式 `recommendation`、理由 `reason`、重叠 `overlap` 和风险 `risk`。
+
+### 来源与存储
+
+- 全局登记写入 `~/.config/torch/skills.json`。本机目录只读引用，禁用和移除只影响 torch 的选用，不会删除原件或更改 Codex 的原生技能发现。入口链接会记录真实目标，包内链接会被拒绝。
+- 公开 GitHub 来源可写成 `github:owner/repo/目录#ref` 或 `https://github.com/owner/repo/tree/main/目录`。省略 `#ref` 使用仓库 HEAD。确认后按固定提交取回的文件保存在 `~/.config/torch/skills/<digest>/`，不会自动运行第三方脚本。匿名请求遇到限额时可稍后重新预览。
+- 每个技能最多 256 个文件和目录项，单个文件最多 2 MiB，总计最多 8 MiB。GitHub 每次取回的超时为 30 秒。来源失联、链接改向或内容漂移时会跳过该技能，核对原件后再更新或重新引入。
 
 ## 任务管理
 
-日常工作可以直接用 [Codex 技能](workflow.md#六个技能)。想单独体验 CLI 时，可以从已安装项目里运行下面的命令。这个例子使用临时目录，避免切换原项目的当前任务。
+日常工作可以直接用 [Codex 技能](workflow.md#内置技能)。想单独体验 CLI 时，可以从已安装项目里运行下面的命令。这个例子使用临时目录，避免切换原项目的当前任务。
 
 ```sh
 demo="$(mktemp -d)"

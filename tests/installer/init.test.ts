@@ -53,7 +53,7 @@ it('在当前目录安装全部资源，安装后的脚本可独立查询和创�
     expect(text(name)).toContain(`torch-${role}`)
     expect(text(name)).toBe(readFileSync(name, 'utf8'))
   }
-  for (const skill of ['start', 'brainstorm', 'continue', 'finish', 'init-spec', 'update-spec']) {
+  for (const skill of ['start', 'brainstorm', 'continue', 'finish', 'init-spec', 'update-spec', 'skill']) {
     expect(text(`.agents/skills/torch-${skill}/SKILL.md`)).toContain(`name: torch-${skill}`)
   }
   const entry = text('AGENTS.md')
@@ -62,10 +62,11 @@ it('在当前目录安装全部资源，安装后的脚本可独立查询和创�
   const source = readFileSync('AGENTS.md', 'utf8')
   expect(entry).toContain(source.trimEnd().replaceAll('npm run --silent dev --', 'node .torch/scripts/torch.mjs'))
   expect(entry).toContain('node .torch/scripts/torch.mjs task current')
+  expect(entry).toContain('node .torch/scripts/torch.mjs skill list')
   expect(entry).not.toContain('npm run')
   expect(entry).toContain('torch-init-spec')
   expect(entry).toContain('torch-update-spec')
-  const skills = ['start', 'brainstorm', 'continue'].map(skill => `.agents/skills/torch-${skill}/SKILL.md`)
+  const skills = ['start', 'brainstorm', 'continue', 'skill'].map(skill => `.agents/skills/torch-${skill}/SKILL.md`)
   for (const name of ['.torch/workflow.md', ...skills]) {
     expect(entry).toContain(name)
     const content = text(name)
@@ -91,6 +92,7 @@ it('在当前目录安装全部资源，安装后的脚本可独立查询和创�
     expect(content).toBe(readFileSync(join(process.cwd(), `templates/spec/${name}.md`), 'utf8'))
   }
   const cli = '.torch/scripts/torch.mjs'
+  expect(text(cli)).toContain('// yaml\n// ' + readFileSync('node_modules/yaml/LICENSE', 'utf8').split('\n')[0])
   expect(JSON.parse(ok(cli, 'status')).state).toBe('idle')
   const task = JSON.parse(ok(cli, 'task', 'create', '独立运行'))
   expect(task.title).toBe('独立运行')

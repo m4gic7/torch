@@ -5,6 +5,7 @@ import { resolve } from 'node:path'
 import { taskId } from '../core/task/schema.js'
 import { documents } from './files.js'
 import { snapshotReader } from './snapshot.js'
+import { skillEndpoint } from './skills.js'
 
 declare const __TORCH_WEB__: Record<string, string>
 
@@ -13,7 +14,7 @@ const host = '127.0.0.1'
 async function assets() {
   const files = new Map<string, { type: string; body: string }>()
   for (const [name, type] of Object.entries({
-    'index.html': 'text/html', 'app.js': 'text/javascript', 'style.css': 'text/css',
+    'index.html': 'text/html', 'app.js': 'text/javascript', 'skills.js': 'text/javascript', 'style.css': 'text/css',
   })) {
     const body = typeof __TORCH_WEB__ === 'undefined'
       ? await readFile(new URL(`./web/${name}`, import.meta.url), 'utf8')
@@ -46,7 +47,7 @@ function validQuery(query: URLSearchParams) {
   return query.size === 0 || query.has('projectId')
 }
 
-/** 仅在本机开放固定页面和只读快照，省略端口时交给系统分配。 */
+/** 仅在本机开放工作台，管理动作限定在独立的全局技能接口。 */
 export async function startDashboard(options: { project?: string; port?: string }) {
   const { port, project } = options
   if (port !== undefined && (!/^\d{1,5}$/.test(port) || Number(port) < 1 || Number(port) > 65535)) {
@@ -57,6 +58,7 @@ export async function startDashboard(options: { project?: string; port?: string 
     path: resolve(project), canonical: await realpath(project).catch(() => null),
   }
   const snapshot = snapshotReader(focus)
+  const skills = skillEndpoint()
   const server = createServer(async (request, response) => {
     response.setHeader('Cache-Control', 'no-store')
     response.setHeader('X-Content-Type-Options', 'nosniff')
@@ -66,6 +68,7 @@ export async function startDashboard(options: { project?: string; port?: string 
       response.writeHead(status, { 'Content-Type': type + '; charset=utf-8' }).end(body)
     }
     if (!localRequest(request)) return send(403, '只允许本机同源请求')
+    if (request.url === '/api/skills') return skills(request, send)
     if (request.method !== 'GET') return send(405, '只允许 GET 请求')
     const url = request.url ?? ''
     const asset = files.get(url)

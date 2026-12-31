@@ -4,7 +4,11 @@ import { expect, it } from 'vitest'
 const cli = 'dist/torch.mjs'
 
 it.each([
-  { args: [], commands: ['init', 'dashboard', 'project', 'update', 'version', 'status', 'task'] },
+  { args: [], commands: ['init', 'dashboard', 'project', 'update', 'version', 'status', 'task', 'skill'] },
+  {
+    args: ['skill'],
+    commands: ['discover', 'list', 'inspect', 'add', 'update', 'configure', 'enable', 'disable', 'remove', 'analyze', 'candidates', 'read'],
+  },
   { args: ['project'], commands: ['add', 'list', 'remove'] },
   {
     args: ['task'],

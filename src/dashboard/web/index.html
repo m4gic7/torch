@@ -20,10 +20,11 @@
       <span class="separator" aria-hidden="true">/</span>
       <span id="scope">全局工作台</span>
       <button id="back" type="button" class="link row" hidden>全部项目</button>
+      <a id="skills-link" class="row" href="#skills">技能管理</a>
       <div class="sync row" id="sync" role="status">正在连接</div>
     </div>
   </header>
-  <main>
+  <main id="projects">
     <div id="connection" class="notice" role="alert" hidden></div>
     <div id="warning" class="notice" role="alert" hidden></div>
     <section id="overview" aria-label="项目总览">
@@ -39,6 +40,25 @@
       </section>
       <aside id="artifacts" aria-label="下一步和产物"></aside>
     </div>
+  </main>
+  <main id="skill-view" hidden>
+    <div class="row skill-heading">
+      <h1>全局技能</h1>
+      <div class="row">
+        <button class="skill-btn" id="skill-refresh" type="button">刷新</button>
+        <button class="skill-btn primary row" id="skill-add" type="button">引入技能</button>
+      </div>
+    </div>
+    <p class="muted">所有项目共享。Codex 会根据当前任务和实际改动选择合适的技能。</p>
+    <div id="skill-status" role="status"></div>
+    <div id="skill-library"></div>
+    <dialog id="skill-dialog" aria-labelledby="skill-title">
+      <header class="row"><h2 id="skill-title"></h2><button id="skill-close" aria-label="关闭" type="button"></button></header>
+      <div id="skill-body"></div>
+      <p id="skill-busy" class="muted" role="status" hidden></p>
+      <div class="notice" id="skill-error" role="alert" hidden></div>
+      <footer class="row" id="skill-actions"></footer>
+    </dialog>
   </main>
   <dialog id="drawer" aria-labelledby="file-name">
     <header class="drawer-head row">

@@ -4,7 +4,7 @@
 
 ## 开发任务入口
 
-先看用户明确意图，再看适用的项目约定，最后由 Codex 按实际影响和风险判断。无需用户选择模式。处理改动请求或操作任务前读 `.torch/workflow.md` 第 4 节。
+先看用户明确意图，再看适用的项目约定，最后由 Codex 按实际影响和风险判断。无需用户选择任务流程。处理改动请求或操作任务前读 `.torch/workflow.md` 第 4 节。
 
 - 问答、建议、查代码和排查原因直接只读处理。新想法、方案比较和单独调用 `$torch-brainstorm` 默认只讨论。
 - 独立、明确、可逆、易验证的低风险小改由主会话直接做，说明验证结果或限制。
@@ -19,18 +19,22 @@
 - 收尾或归档：`.agents/skills/torch-finish/SKILL.md`
 - 调研并初始化项目规范：`.agents/skills/torch-init-spec/SKILL.md`
 - 增补、修订或废弃规范：`.agents/skills/torch-update-spec/SKILL.md`
+- 引入、分析或管理本机全局 Skill：`.agents/skills/torch-skill/SKILL.md`
 
-规范维护不创建任务，不切换当前任务。规范草案未经用户确认不得写入。
+规范维护和技能管理不创建任务，不切换当前任务。规范草案未经用户确认不得写入。
+
+用户点名技能或当前工作可能需要专项方法时，主会话按 `.torch/workflow.md` 第 4.1 节用 `skill candidates` 按需选择。无关问答跳过。每个角色只用交接给它的技能，不重复执行同一工作。
 
 ## 正式任务
 
 规划先读 `.torch/spec/index.md` 并选择适用规则。执行与验收按工作流读取各自的规范。
 
-在项目根目录运行。Skill 中的 `task ...` 是 CLI 参数，例如：
+在项目根目录运行。Skill 中的 `task ...` 和 `skill ...` 都是 CLI 参数，例如：
 
 ```sh
 npm run --silent dev -- status
 npm run --silent dev -- task current
+npm run --silent dev -- skill list
 ```
 
 已安装独立脚本时改用 `node .torch/scripts/torch.mjs` 作前缀。用 `task current` 获取完整记录，不以 `status` 摘要代替。任务目录为 `.torch/tasks/<id>/`。写入前核对当前 ID、版本和状态。命令失败时停止并报告，不手改状态或指针。角色不可用时说明阻塞，不冒充角色。

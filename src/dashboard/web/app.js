@@ -1,3 +1,5 @@
+import { skillView } from './skills.js'
+
 const byId = id => document.getElementById(id)
 
 /** 任务和文件中的文本只作为文本节点插入。 */
@@ -44,6 +46,8 @@ const icons = {
   graph: 'M3 9h6v6H3ZM15 3h6v6h-6ZM15 15h6v6h-6ZM9 12h3m3-6h-3v12h3',
   terminal: 'M3 4h18v16H3Zm4 4 4 4-4 4m6-1h4',
   braces: 'M9 3H7v7l-3 2 3 2v7h2m6-18h2v7l3 2-3 2v7h-2',
+  plus: 'M12 5v14M5 12h14',
+  layers: 'M2 7l10-5 10 5-10 5-10-5Zm0 5 10 5 10-5M2 17l10 5 10-5',
 }
 
 function icon(name) {
@@ -557,6 +561,7 @@ function connection(online) {
 
 /** 主动切换会取消在途请求。即使旧响应已到达，也不能覆盖新选择。 */
 async function refresh() {
+  if (byId('projects').hidden) return
   request?.abort()
   const active = request = new AbortController()
   const timeout = setTimeout(() => active.abort(), 5000)
@@ -583,9 +588,16 @@ async function refresh() {
   }
 }
 
-byId('home').addEventListener('click', () => navigate())
+function allProjects() {
+  if (byId('projects').hidden) {
+    history.replaceState(null, '', location.pathname)
+    showView(false)
+  }
+  navigate()
+}
+byId('home').addEventListener('click', allProjects)
 byId('back').prepend(icon('left'))
-byId('back').addEventListener('click', () => navigate())
+byId('back').addEventListener('click', allProjects)
 byId('close').append(icon('close'))
 byId('close').addEventListener('click', closeFile)
 drawer.addEventListener('cancel', event => {
@@ -606,4 +618,28 @@ document.addEventListener('visibilitychange', () => {
 setInterval(() => {
   if (!document.hidden && !request) refresh()
 }, 2000)
-refresh()
+const skills = skillView({ byId, el, button, icon, notice })
+byId('skills-link').prepend(icon('layers'))
+
+/** 技能页独立加载，项目轮询不能覆盖正在编辑的模式或取回上一个项目的响应。 */
+function showView(reload = true) {
+  const active = location.hash === '#skills'
+  byId('projects').hidden = byId('sync').hidden = active
+  byId('skill-view').hidden = !active
+  byId('scope').hidden = active || Boolean(projectId)
+  byId('back').hidden = !active && !projectId
+  byId('skills-link').setAttribute('aria-current', active ? 'page' : 'false')
+  window.scrollTo(0, 0)
+  if (active) {
+    const outdated = request
+    request = undefined
+    outdated?.abort()
+    closeFile()
+    skills.open()
+  } else {
+    skills.close()
+    if (reload) refresh()
+  }
+}
+window.addEventListener('hashchange', showView)
+showView()

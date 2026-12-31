@@ -28,7 +28,7 @@ node .torch/scripts/torch.mjs task current
 node .torch/scripts/torch.mjs task list
 ```
 
-## 六个技能
+## 内置技能
 
 | 直接在 Codex 输入 | 用途 |
 | --- | --- |
@@ -38,6 +38,9 @@ node .torch/scripts/torch.mjs task list
 | [`$torch-finish`](../.agents/skills/torch-finish/SKILL.md) 总结验收结果 | 核对交付和证据，按需归档 |
 | [`$torch-init-spec`](../.agents/skills/torch-init-spec/SKILL.md) 调研现有约定 | 从源码提取候选规范，确认后增量保存 |
 | [`$torch-update-spec`](../.agents/skills/torch-update-spec/SKILL.md) 补充接口分页约定 | 检查重复与冲突，展示差异供你确认 |
+| [`$torch-skill`](../.agents/skills/torch-skill/SKILL.md) 分析本机的代码审查技能 | 比较重叠和风险，推荐接入模式，按你确认的选择全局登记 |
+
+技能管理不会创建或切换任务。Codex 会根据用户意图、实际改动和当前步骤选择相关能力，也可以全部跳过。在并行任务中，只有需要该技能的角色或节点才收到名称、摘要和用途。第三方技能不能代替审批、调度或独立验收。详见[全局技能](cli.md#全局技能)。
 
 ## 让项目规范参与实施和验收
 
