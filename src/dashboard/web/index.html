@@ -10,16 +10,18 @@
 <body>
   <header class="top">
     <div class="bar row">
-      <button class="brand row" id="home" type="button" aria-label="torch 全部项目">
-        <svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true">
-          <rect width="28" height="28" rx="7" fill="#5058d9"/>
-          <path fill="white" d="M14 3c.8 4-5 5.3-5 9 0 1.1.5 2.2 1.4 3h7.2c1-.9 1.5-2.2 1.5-3.6 0-1.4-.6-2.9-1.9-4.2.1 1.8-.6 2.7-1.6 3.1C16.7 7.2 16 5 14 3ZM8 16.5h12l-2 3h-8zM12 21h4l-.7 4h-2.6z"/>
-        </svg>
-        torch
-      </button>
-      <span class="separator" aria-hidden="true">/</span>
+      <div class="brand-area row">
+        <button class="brand row" id="home" type="button" aria-label="torch 全部项目">
+          <svg width="23" height="29" viewBox="0 0 27 32" aria-hidden="true">
+            <path fill="#ff602f" d="M4.6 13.1C7.8 9.8 11.6 6 10.6.7 19 5 21.1 11.6 18.3 16.4c2.8-1.2 4.3-4 4.6-5.4 6.4 8.2 1.6 18.3-7.1 20.3C19.7 25.4 15 22 12.7 19c.4 4-5.4 6.3-2.5 12.2C.4 29.6-2.6 20.4 4.6 13.1Z"/>
+          </svg>
+          <span>torch</span>
+        </button>
+        <button class="row icon-btn" type="button" id="toggle" aria-controls="navigation" aria-expanded="false" aria-label="展开侧栏" hidden></button>
+      </div>
       <span id="scope">全局工作台</span>
       <button id="back" type="button" class="link row" hidden>全部项目</button>
+      <span id="project-label" class="row" hidden></span>
       <a id="skills-link" class="row" href="#skills">技能管理</a>
       <div class="sync row" id="sync" role="status">正在连接</div>
     </div>
@@ -32,13 +34,24 @@
       <p class="muted">正在读取本机项目…</p>
     </section>
     <div id="workspace" hidden>
-      <button class="row" type="button" id="toggle" aria-controls="navigation" aria-expanded="false">切换项目和任务</button>
-      <nav id="navigation" aria-label="项目和任务"></nav>
+      <nav id="navigation" aria-label="项目和任务">
+        <div id="nav-list"></div>
+        <div class="row nav-footer">
+          <span class="row" id="local">本地工作区</span>
+          <button type="button" class="icon-btn row" id="theme" aria-label="切换到深色模式"></button>
+        </div>
+      </nav>
       <section id="detail" aria-label="任务详情">
         <div id="summary"></div>
-        <div id="plan"></div>
+        <section id="plan" aria-label="任务进程"></section>
+        <div class="task-content">
+          <section id="reader" aria-label="节点详情与文档" hidden>
+            <header id="reader-head" class="row reader-head"></header>
+            <div id="reader-body" class="reader-body" aria-live="polite" tabindex="0"></div>
+          </section>
+          <aside id="artifacts" aria-label="任务产物"></aside>
+        </div>
       </section>
-      <aside id="artifacts" aria-label="下一步和产物"></aside>
     </div>
   </main>
   <main id="skill-view" hidden>

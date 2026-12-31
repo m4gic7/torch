@@ -3,17 +3,20 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { claimDag, doneDag, failDag, parseDag, retryDag } from '../../src/core/task/dag.js'
-import { DagStatus, TaskComplexity, TaskStatus } from '../../src/core/task/enums.js'
+import { DagStatus, ReviewResult, TaskComplexity, TaskStatus } from '../../src/core/task/enums.js'
 import { snapshotReader } from '../../src/dashboard/snapshot.js'
 import { addProject } from '../../src/storage/project-registry.js'
 import { fileTaskStore } from '../../src/storage/task-store.js'
 
+// 直接加载浏览器分发的 ES 模块，用真实快照验证进程节点与连线。
+const { taskFlow } = await import(import.meta.resolve('../../src/dashboard/web/app.js'))
+
 let home: string, root: string, projectId: string
 let reader: ReturnType<typeof snapshotReader>
 
-function graphTask(id: string) {
+function graphTask(id: string, dependencies = ['无', 'T01', 'T01', 'T02,T03']) {
   const now = new Date().toISOString()
-  const steps = ['无', 'T01', 'T01', 'T02,T03'].map((parents, i) =>
+  const steps = dependencies.map((parents, i) =>
     '## T0' + (i + 1) + '：' + id + ' 的步骤\n- 对应验收：AC-01\n- 前置依赖：' + parents)
   return {
     version: 2 as const, id, title: id, status: TaskStatus.IMPLEMENTING,
@@ -46,6 +49,85 @@ async function snapshot(params: Record<string, string> = {}) {
   expect(status).toBe(200)
   return data
 }
+
+async function flow(taskId?: string) {
+  const { detail } = await snapshot(taskId ? { taskId } : {})
+  return taskFlow(detail!.task, detail!.dag)
+}
+
+it('无图历史任务只连接六个阶段，计划中的步骤不产生进度', async () => {
+  const { dag, ...legacy } = graphTask('legacy')
+  await fileTaskStore(root).write({ ...legacy, version: 1 })
+  writeFileSync(join(root, '.torch/tasks/legacy/implement.md'), '## T01：回归验证')
+  expect((await snapshot({ taskId: 'legacy' })).detail!.steps).toEqual([{ id: 'T01', title: '回归验证' }])
+  expect(await flow('legacy')).toMatchObject({
+    done: 2, running: 0, current: { id: 'stage-2', tone: 'active' },
+    layers: [
+      [{ title: '需求规划', parents: [], file: 'prd.md' }],
+      [{ title: '计划批准', parents: ['stage-0'], file: 'implement.md' }],
+      [{ title: '开始实施', parents: ['stage-1'], file: 'execution.md' }],
+      [{ title: '独立验收', parents: ['stage-2'], file: 'check.md' }],
+      [{ title: '任务完成', parents: ['stage-3'], file: 'task.json' }],
+      [{ title: '归档', parents: ['stage-4'], file: 'task.json' }],
+    ],
+  })
+})
+
+it('历史图连接全部根和不同层的叶，保留跨层依赖，优先跟随失败与运行中的步骤', async () => {
+  const task = graphTask('history', ['无', '无', 'T01', 'T01,T03'])
+  const { dag } = task
+  const save = () => fileTaskStore(root).write(task)
+  const first = claimDag(dag, ['T01'])[0]!
+  doneDag(dag, first.id, first.runId!, '完成')
+  const third = claimDag(dag, ['T03'])[0]!
+  await save()
+  expect(await flow('history')).toMatchObject({
+    done: 4, running: 1, jumps: 2, current: { id: 'T03', runId: third.runId },
+    layers: [
+      [{ id: 'stage-0' }], [{ id: 'stage-1' }], [{ id: 'stage-2', label: '已启动' }],
+      [{ id: 'T01', parents: ['stage-2'], tone: 'done' }, { id: 'T02', parents: ['stage-2'], tone: 'ready' }],
+      [{ id: 'T03', parents: ['T01'], tone: 'active' }],
+      [{ id: 'T04', parents: ['T01', 'T03'], tone: 'idle' }],
+      [{ id: 'stage-3', parents: ['T02', 'T04'] }], [{ id: 'stage-4' }], [{ id: 'stage-5' }],
+    ],
+  })
+  claimDag(dag, ['T02'])
+  await save()
+  expect(await flow('history')).toMatchObject({ running: 2, current: { id: 'T02' } })
+  failDag(dag, 'T03', third.runId!, '编译失败')
+  await save()
+  const failed = await flow('history')
+  expect(failed).toMatchObject({ running: 1, current: { id: 'T03', tone: 'error', reason: '编译失败' } })
+  expect(failed.nodes).toContainEqual(expect.objectContaining({ id: 'T04', tone: 'waiting', label: '受阻' }))
+  retryDag(dag, 'T03', third.runId!)
+  await save()
+  expect(await flow('history')).toMatchObject({ running: 1, current: { id: 'T02' } })
+  expect(await flow()).toMatchObject({ done: 3, running: 0, current: { id: 'T01', tone: 'ready' } })
+})
+
+it('回归验证完成后独立验收仍待开始，正式验收通过也不等于任务完成', async () => {
+  const task = graphTask('current', ['无'])
+  task.dag.nodes[0]!.title = '回归验证'
+  const store = fileTaskStore(root)
+  await store.write({ ...task, status: TaskStatus.APPROVED })
+  expect(await flow()).toMatchObject({ done: 2, running: 0, current: { id: 'stage-1' } })
+  const step = claimDag(task.dag)[0]!
+  doneDag(task.dag, step.id, step.runId!, '回归成功', ['日志.txt'])
+  await store.write(task)
+  const before = await flow()
+  expect(before.done).toBe(4)
+  expect(before.nodes[3]).toMatchObject({
+    title: '回归验证', file: 'execution.md', tone: 'done', summary: '回归成功', artifacts: ['日志.txt'],
+  })
+  expect(before.nodes[4]).toMatchObject({ title: '独立验收', file: 'check.md', tone: 'idle' })
+  await store.write({ ...task, status: TaskStatus.REVIEWING, review: { round: 1, result: null } })
+  expect(await flow()).toMatchObject({ done: 4, current: { id: 'stage-3', tone: 'active' } })
+  const review = { round: 1, result: ReviewResult.PASS }
+  await store.write({ ...task, status: TaskStatus.PASSED, review })
+  expect(await flow()).toMatchObject({ done: 5, current: { id: 'stage-3', tone: 'done' } })
+  await store.write({ ...task, status: TaskStatus.COMPLETED, review })
+  expect(await flow()).toMatchObject({ done: 6, current: { id: 'stage-4' } })
+})
 
 it('只展开所选的冻结图，不把历史、项目或旧计划中的同编号步骤混入图中', async () => {
   const store = fileTaskStore(root)
